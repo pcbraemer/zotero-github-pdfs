@@ -4,20 +4,21 @@ Keep adding and opening papers in a Zotero group as usual. **Zotero syncs citati
 
 This desktop plugin handles one selected group per profile. Other groups, personal libraries and other file types continue using Zotero’s own sync. It uses GitHub’s REST API directly. You can run it without installing Git, registering a GitHub App or hosting a server.
 
-**[Download the v0.5.0 installer](https://github.com/pcbraemer/zotero-github-pdfs/releases/download/v0.5.0/zotero-github-pdfs-0.5.0.xpi)** · [Token setup](#create-a-github-token) · [Join a group](#join-with-a-team-key) · [Setup guide](docs/SETUP.md) · [Build from source](docs/DEVELOPMENT.md#reproduce-the-build)
+**[Download the v0.6.0 installer](https://github.com/pcbraemer/zotero-github-pdfs/releases/download/v0.6.0/zotero-github-pdfs-0.6.0.xpi)** · [Token setup](#create-a-github-token) · [Join a group](#join-with-a-team-key) · [Setup guide](docs/SETUP.md) · [Build from source](docs/DEVELOPMENT.md#reproduce-the-build)
 
 Use a separate private repository for your group’s papers. Keep PDFs, tokens and team keys out of this public project and its issues.
 
-**Preview · Zotero desktop 10.0.x**  
-Tested in isolated Zotero 10.0.10 profiles on macOS with simulated GitHub and Zotero Storage services. Live GitHub authorization, writes and Zotero cloud sync still need a small pilot. Install updates manually.
+**Zotero desktop 10.0.x** · Install updates manually. To upgrade, install the new XPI over the existing plugin in **Tools → Plugins → gear → Install Plugin From File…**. Keep the existing connection. If **Access** already says **Shared token**, your team can keep using its key.
+
+Version 0.6.0 uses Zotero’s native controls and lets admins [share an existing personal token](#switch-from-personal-to-shared-access). Tested on macOS with Zotero 10.0.10 in disposable profiles with simulated GitHub and Zotero Storage services.
 
 <details>
 <summary>Verify the downloaded installer</summary>
 
-The SHA-256 checksum for `zotero-github-pdfs-0.5.0.xpi` is
+The SHA-256 checksum for `zotero-github-pdfs-0.6.0.xpi` is
 
 ```text
-27a6c6f5d9b3a93e85f0e834fc5be48fe33bbf9e40e3ec8d9200001de1252c5a
+19d065964ce69fb4fe921ba7395005e9d1735c2587cbf81b2901d71b37850398
 ```
 
 </details>
@@ -47,6 +48,14 @@ GitHub [advises against sharing personal access tokens](https://docs.github.com/
 
 </details>
 
+### Switch from personal to shared access
+
+1. As a group admin, sync Zotero. Under **Settings → GitHub PDFs → Shared library settings**, select **Switch to shared token…**. The plugin checks your saved fine-grained token without asking you to paste it again.
+2. Check the repository and [review the token’s permissions](https://github.com/settings/personal-access-tokens). Limit it to the private PDF repository. Anyone with the team key and encrypted note can use every permission. **Back** keeps your connection personal.
+3. Select **Save shared settings**, run Zotero sync, then choose **Show team key**. Send the key privately to each teammate. Your PDFs, folder layout, automatic sync setting and local download-only choice stay in place.
+
+Classic tokens cannot be shared. Use **Replace token…** to save a [fine-grained token](#create-a-github-token) first. [See the switch screens and recovery steps](docs/SETUP.md#switch-an-existing-personal-token).
+
 ### Create a GitHub token
 
 1. **Prepare the storage repository.** The owner [creates a private repository](https://github.com/new) for this group, for example `study-papers`. Turn on **Add a README** so the default branch exists. Use a fresh repository that allows direct commits. If the team already has one, use that same repository. The plugin rejects public repositories and forks.
@@ -74,7 +83,7 @@ GitHub [advises against sharing personal access tokens](https://docs.github.com/
 - **Shared access** — Select **Save shared settings** and run Zotero sync. The plugin encrypts the token and destination in a group note. Under **Shared library settings**, select **Show team key** and send the key privately through a separate secure channel. Keep the key out of Zotero and GitHub. Teammates can now [join with their key](#join-with-a-team-key).
 - **Verify** — Saving starts transfers. Check that the test PDF appears in the private repository, run **Verify files** and open it on a second desktop. If preview works but upload fails, check **Contents → Read and write**, branch rules and Zotero file-editing rights. [Troubleshoot access errors](docs/SETUP.md#troubleshooting).
 
-Before expiry, create a fresh token for the same repository and use **Replace token**. For shared access, sync Zotero so teammates receive the update with their existing key. Revoke the old token in [GitHub token settings](https://github.com/settings/personal-access-tokens). If someone leaves or a secret leaks, revoke the token immediately and follow [Replace token and key](docs/SETUP.md#replace-or-revoke-access).
+Before expiry, create a fresh token for the same repository. Choose **Replace token…** for personal access or **Manage access → Replace token…** for shared access. Sync Zotero so teammates receive the update with their existing key. Revoke the old token in [GitHub token settings](https://github.com/settings/personal-access-tokens). If someone leaves or a secret leaks, revoke the token immediately and follow [Replace token and key](docs/SETUP.md#replace-or-revoke-access).
 
 ## Check existing PDFs before replacing them
 
@@ -101,18 +110,18 @@ Literature/Papers/Reading queue/The science of learning - Z45678-EAP2836J-c64c59
 
 Unfiled PDFs go directly in the storage folder. Organize papers in Zotero. On the next full sync with write access, GitHub follows collection renames, moves and membership changes. Repository readers can see collection names. Empty collections appear once they contain a PDF.
 
-**Upgrading from 0.3.0 or earlier?** Existing setups keep the single-folder layout. Update every desktop to 0.5.0. As the administrator, select **Change folder → Folder layout → Match Zotero collections → Preview folder**. Review the move, save and run Zotero sync. The team keeps its existing key. [See the folder guide](docs/SETUP.md#changing-the-folder).
+**Upgrading from 0.3.0 or earlier?** Existing setups keep the single-folder layout. Update every desktop to 0.6.0. As the administrator, select **Change folder → Folder layout → Match Zotero collections → Preview folder**. Review the move, save and run Zotero sync. The team keeps its existing key. [See the folder guide](docs/SETUP.md#changing-the-folder).
 
 ## Daily use
 
 Add a PDF to the group normally. Let Zotero sync the attachment record, then check **Settings → GitHub PDFs** on both computers. The plugin checks shortly after attachment or collection changes and every ten minutes while Zotero is running. Opening an uncached attachment also requests the PDF. For an immediate check, select **Sync now**.
 
 - **Verify files** reads local files again and downloads remote copies of matched files for a checksum comparison. It leaves both copies unchanged. Allow for download traffic.
-- **Pause auto-sync** stops scheduled checks. Manual sync and downloads requested by opening a PDF remain available.
+- Clear **Sync automatically every 10 minutes** to pause scheduled checks. You can still sync manually and open uncached PDFs.
 - **Download only on this computer** disables uploads from that profile. Choose this during setup. It does not change GitHub permissions.
 - **Disconnect** forgets the local connection and restores normal Zotero file transfers. Existing local and GitHub files remain. Read the [exit instructions](docs/SETUP.md#disconnect-or-move-back-to-zotero) first.
 
-![Connected state showing a verified upload in the simulator](docs/connected.png)
+![Zotero settings showing the private repository, PDF sync, team access and storage review](docs/connected.png)
 
 ## Scope and limits
 

@@ -45,9 +45,10 @@ def source():
     paths = ['.gitignore', 'README.md', 'build.py',
              'docs/SETUP.md', 'docs/DEVELOPMENT.md',
              'docs/setup.png', 'docs/preview.png', 'docs/connected.png', 'docs/join.png',
+             'docs/personal.png', 'docs/switch.png',
              'docs/local-review.png', 'docs/review.png', 'docs/replaced.png',
              'docs/folders.png', 'docs/move.png', 'docs/transfer.png', 'docs/organize.png',
-             'tests/replacement.js', 'tests/replacement.test.js',
+             'tests/replacement.js', 'tests/replacement.test.js', 'tests/switch.test.js',
              'tests/migrate.js', 'tests/transfer.test.js', 'tests/collections.test.js',
              'tests/installed.js', 'tests/teammate.js', 'tests/fake-github.js', 'tests/sync.test.js', 'tests/team.test.js', 'tests/volume.js',
              'tests/zotero_smoke.py', 'tests/zotero_smoke.js']
