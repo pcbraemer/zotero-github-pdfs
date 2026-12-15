@@ -1,0 +1,9 @@
+.DS_Store
+__pycache__/
+dist/
+*.xpi
+!/zotero-github-pdfs-0.5.0.xpi
+*.pdf
+*.sqlite*
+*.log
+.env*

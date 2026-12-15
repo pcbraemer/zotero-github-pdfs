@@ -1,0 +1,131 @@
+<html:div id="ghp-root" onload="Zotero.GitHubPDFs.mount(this)">
+  <html:p class="ghp-sub">Share PDF files through a private GitHub repository. Zotero syncs references and annotations.</html:p>
+  <html:section id="ghp-destination" hidden="hidden">
+    <html:strong id="ghp-name"></html:strong>
+    <html:div id="ghp-target"></html:div>
+    <html:div id="ghp-path"></html:div>
+    <html:small id="ghp-mode"></html:small>
+    <html:div id="ghp-note"></html:div>
+  </html:section>
+  <html:section id="ghp-setup">
+    <html:div id="ghp-options" class="ghp-options">
+      <html:div>
+        <html:label for="ghp-group">Zotero group</html:label>
+        <html:select id="ghp-group"></html:select>
+      </html:div>
+      <html:div>
+        <html:label for="ghp-method">Access</html:label>
+        <html:select id="ghp-method">
+          <html:option value="personal">Personal token</html:option>
+          <html:option value="create">Set up shared token</html:option>
+          <html:option value="join">Join with team key</html:option>
+          <html:option value="app">GitHub App</html:option>
+        </html:select>
+      </html:div>
+    </html:div>
+    <html:div id="ghp-repoField">
+      <html:label for="ghp-repo">Private repository</html:label>
+      <html:input type="text" id="ghp-repo" placeholder="owner/papers" autocomplete="off" spellcheck="false" />
+    </html:div>
+    <html:div id="ghp-appField" hidden="hidden">
+      <html:label for="ghp-client">GitHub App client ID</html:label>
+      <html:input type="text" id="ghp-client" placeholder="Iv…  ·  provided by the repository owner" autocomplete="off" spellcheck="false" />
+    </html:div>
+    <html:div id="ghp-secretField">
+      <html:div class="ghp-controls ghp-line">
+        <html:label for="ghp-secret" id="ghp-secretLabel">Personal access token</html:label>
+        <html:button id="ghp-generate">Create token on GitHub ↗</html:button>
+      </html:div>
+      <html:input type="password" id="ghp-secret" placeholder="Paste your token" autocomplete="off" spellcheck="false" maxlength="256" />
+    </html:div>
+    <html:div id="ghp-folderField">
+      <html:label for="ghp-folder">Storage folder</html:label>
+      <html:div class="ghp-inline">
+        <html:input type="text" id="ghp-folder" autocomplete="off" spellcheck="false" placeholder="Use the group’s default folder" />
+        <html:button id="ghp-browse">Browse…</html:button>
+      </html:div>
+      <html:small>New repositories follow Zotero collections. Use Browse… to choose the layout.</html:small>
+    </html:div>
+    <html:p id="ghp-help"></html:p>
+    <html:label id="ghp-readOption" class="ghp-choice"><html:input id="ghp-readOnly" type="checkbox" /> Download only on this computer</html:label>
+  </html:section>
+  <html:section id="ghp-device" hidden="hidden">
+    <html:strong id="ghp-code"></html:strong>
+    <html:button id="ghp-open">Open github.com/login/device</html:button>
+    <html:p>Use only this code. Check the app name and permissions before approving it.</html:p>
+  </html:section>
+  <html:section id="ghp-picker" hidden="hidden">
+    <html:label for="ghp-directories">Folders on the default branch</html:label>
+    <html:select id="ghp-directories"></html:select>
+    <html:label for="ghp-newFolder">Storage folder</html:label>
+    <html:div class="ghp-inline">
+      <html:input type="text" id="ghp-newFolder" autocomplete="off" spellcheck="false" placeholder="Literature/Papers" />
+      <html:button class="ghp-primary" id="ghp-choose">Preview folder</html:button>
+    </html:div>
+    <html:label for="ghp-layout">Folder layout</html:label>
+    <html:select id="ghp-layout">
+      <html:option value="collections">Match Zotero collections</html:option>
+      <html:option value="flat">One folder for all PDFs</html:option>
+    </html:select>
+    <html:small id="ghp-layoutHelp"></html:small>
+  </html:section>
+  <html:p id="ghp-status" role="status" aria-live="polite"></html:p>
+  <html:p id="ghp-session" hidden="hidden">The OS keyring is unavailable. Keep your key safe. You’ll need to enter your credentials again after restarting Zotero.</html:p>
+  <html:section id="ghp-summary" hidden="hidden">
+    <html:div id="ghp-counts"></html:div>
+    <html:small id="ghp-extra"></html:small>
+    <html:div id="ghp-filing" hidden="hidden"></html:div>
+    <html:div id="ghp-example" hidden="hidden"></html:div>
+    <html:div id="ghp-issues"></html:div>
+  </html:section>
+  <html:section id="ghp-review" hidden="hidden">
+    <html:strong id="ghp-reviewTitle"></html:strong>
+    <html:div id="ghp-reviewCounts"></html:div>
+    <html:p id="ghp-reviewHelp"></html:p>
+    <html:div id="ghp-reviewRows" tabindex="0" role="list" aria-label="PDF review"></html:div>
+    <html:p id="ghp-reviewWarning"></html:p>
+    <html:div class="ghp-controls">
+      <html:button id="ghp-selectReady">Select eligible</html:button>
+      <html:button id="ghp-replace" disabled="disabled">Replace selected…</html:button>
+      <html:button id="ghp-copyReview" title="Copy paper titles, attachment keys and results">Copy report</html:button>
+      <html:button id="ghp-closeReview">Close review</html:button>
+    </html:div>
+  </html:section>
+  <html:p id="ghp-move" hidden="hidden"></html:p>
+  <html:p id="ghp-migration" hidden="hidden"></html:p>
+  <html:p id="ghp-accessWarning" hidden="hidden">Use a token limited to this repository. Anyone with the key and note can use all token permissions.</html:p>
+  <html:div class="ghp-controls">
+    <html:button class="ghp-primary" id="ghp-sign">Check access and preview</html:button>
+    <html:button id="ghp-checkLocal" hidden="hidden">Check local PDFs</html:button>
+    <html:button class="ghp-primary" id="ghp-enable" hidden="hidden">Enable sync</html:button>
+    <html:button id="ghp-back" hidden="hidden">Back</html:button>
+    <html:button class="ghp-primary" id="ghp-sync" hidden="hidden">Sync now</html:button>
+    <html:button id="ghp-audit" hidden="hidden">Verify files</html:button>
+    <html:button id="ghp-pause" hidden="hidden">Pause auto-sync</html:button>
+    <html:button id="ghp-changeFolder" hidden="hidden">Change folder</html:button>
+    <html:button id="ghp-stop" hidden="hidden">Cancel</html:button>
+  </html:div>
+  <html:section id="ghp-manage" hidden="hidden">
+    <html:section id="ghp-reclaim">
+      <html:strong>Existing Zotero Storage files</html:strong>
+      <html:p>Check for annotations and links before freeing space. The review lists blocked papers and leaves your library unchanged.</html:p>
+      <html:button id="ghp-checkRemote">Review replacements</html:button>
+    </html:section>
+    <html:section id="ghp-team" hidden="hidden">
+      <html:strong>Shared library settings</html:strong>
+      <html:p>Sync Zotero, then give the team key to trusted members through a separate secure channel. Keep it out of Zotero notes.</html:p>
+      <html:div class="ghp-controls">
+        <html:button id="ghp-show">Show team key</html:button>
+        <html:button id="ghp-rotate">Replace token</html:button>
+        <html:button id="ghp-rekey">Replace token and key</html:button>
+      </html:div>
+      <html:input id="ghp-key" type="text" aria-label="Team key, hide after copying" readonly="readonly" autocomplete="off" spellcheck="false" hidden="hidden" />
+    </html:section>
+    <html:p>Automatic checks run every 10 minutes and after new PDFs arrive. Verification downloads matching PDFs to check integrity.</html:p>
+    <html:div class="ghp-controls">
+      <html:button id="ghp-renew">Sign in again</html:button>
+      <html:button id="ghp-disconnect">Disconnect</html:button>
+    </html:div>
+  </html:section>
+  <html:p class="ghp-foot">Desktop only · 50 MiB per PDF. This replaces Zotero transfers for the selected group’s stored PDFs. Deleting a record leaves the PDF on GitHub.</html:p>
+</html:div>
