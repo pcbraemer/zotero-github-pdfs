@@ -38,28 +38,28 @@ function mountSettings(root, app) {
   const mode = () => editing || $("method").value;
   function hideKey() {
     clearTimeout(hideTimer);
-    $("key").hidden = true;
+    $("key").hidden = $("keyHelp").hidden = true;
     $("key").value = "";
-    $("show").textContent = "Show team key";
+    $("show").label = "Show team key";
   }
   function edit(value) {
     hideKey();
     editing = value;
     $("secret").value = "";
     app.result = null;
-    app.update(value ? "Check access before saving the change." : "Choose how to connect to GitHub.");
+    app.update("");
     if (value !== "app") $("secret").focus();
   }
   function action(id, handler) {
-    $(id).addEventListener("click", async () => {
+    $(id).addEventListener("command", async () => {
       try { await handler(); }
       catch (e) { if (!app.status.startsWith("Stopped")) app.update(displayError(e), true); }
     });
   }
   function describeLayout() {
     $("layoutHelp").textContent = $("layout").value === "collections" ?
-      "A PDF appears in each of its collections and uploads once. Unfiled PDFs go in the storage folder." :
-      "All PDFs go directly in the storage folder. Zotero keeps your collections.";
+      "Each PDF uploads once and appears in all its collections. Unfiled PDFs stay at the top level." :
+      "All PDFs go in this folder. Zotero keeps your collections.";
   }
   $("layout").addEventListener("change",describeLayout);
   function showFolders() {
@@ -81,7 +81,7 @@ function mountSettings(root, app) {
     $("layout").value = config.mirror ? "collections" : "flat";
     describeLayout();
     picking = true;
-    app.update("Select a folder or enter a new path.");
+    app.update("");
     $("newFolder").select();
   }
   $("directories").addEventListener("change", () => {
@@ -116,6 +116,8 @@ function mountSettings(root, app) {
   action("generate", () => Zotero.launchURL(tokenPage(
     app.config?.repo || $("repo").value.trim(), mode() === "personal" && (app.config?.readOnly ?? $("readOnly").checked))));
   action("renew", () => edit(app.config.method === "team" ? "join" : app.config.method || "app"));
+  action("share", () => app.preview({mode:"share"}));
+  action("tokenSettings", () => Zotero.launchURL("https://github.com/settings/personal-access-tokens"));
   action("rotate", () => edit("rotate"));
   action("rekey", () => edit("rekey"));
   action("show", async () => {
@@ -123,8 +125,8 @@ function mountSettings(root, app) {
     const key = await app.showTeamKey();
     if (!root.isConnected || $("manage").hidden || $("team").hidden) return;
     $("key").value = key;
-    $("key").hidden = false;
-    $("show").textContent = "Hide team key";
+    $("key").hidden = $("keyHelp").hidden = false;
+    $("show").label = "Hide team key";
     $("key").focus();
     $("key").select();
     hideTimer = setTimeout(hideKey, 60000);
@@ -142,7 +144,7 @@ function mountSettings(root, app) {
     editing = "";
     await app.enable();
   });
-  action("sync", () => app.sync());
+  action("sync", () => app.job?.syncing ? app.cancel() : app.sync());
   action("audit", () => app.sync({audit:true}));
   action("pause", () => app.togglePause());
   action("disconnect", () => {
@@ -154,10 +156,10 @@ function mountSettings(root, app) {
     }
   });
   function revealAttachment(group,key) {
-    const button = html("button");
-    button.textContent = key;
-    button.title = "Show attachment in Zotero";
-    button.addEventListener("click", async () => {
+    const button = doc.createXULElement("button");
+    button.setAttribute("label",key);
+    button.setAttribute("tooltiptext","Show attachment in Zotero");
+    button.addEventListener("command", async () => {
       try {
         const item = Zotero.Items.getByLibraryAndKey(groupFor(group).libraryID,key);
         if (!item) throw new Error();
@@ -171,9 +173,9 @@ function mountSettings(root, app) {
     const boxes = eligible();
     const count = boxes.filter(box=>box.checked).length;
     $("selectReady").hidden = $("replace").hidden = !boxes.length;
-    $("selectReady").textContent = count === boxes.length ? "Clear selection" : "Select eligible";
+    $("selectReady").label = count === boxes.length ? "Clear selection" : "Select eligible";
     $("replace").disabled = !count || !!app.job;
-    $("replace").textContent = count ? "Replace " + count + (count===1 ? " PDF…" : " PDFs…") : "Replace selected…";
+    $("replace").label = count ? "Replace " + count + (count===1 ? " PDF…" : " PDFs…") : "Replace selected…";
   }
   action("checkLocal", () => app.reviewPDFs(Number($("group").value)));
   action("checkRemote", () => app.reviewPDFs());
@@ -188,7 +190,7 @@ function mountSettings(root, app) {
   });
   action("closeReview", () => {
     app.clearReview();
-    app.update(app.config ? "Review closed." : "Preview the transfer before enabling sync.");
+    app.update(app.config ? "Review closed." : "");
   });
   action("selectReady", () => {
     const boxes = eligible();
@@ -226,9 +228,9 @@ function mountSettings(root, app) {
       count("blocked")+" blocked",count("skip") ? count("skip")+" without cloud copies" : ""
     ].filter(Boolean).join("  ·  ");
     $("reviewHelp").textContent = local ?
-      "This check stays on your computer. Connect a repository to check cloud copies and verify GitHub files." :
-      finished ? "Use the new keys to check replacements. Close and review again to select more PDFs." :
-      "Only verified copies can be selected. Click an attachment key to find the PDF in Zotero.";
+      "Local check only. Connect a repository to verify cloud copies." :
+      finished ? "Check the new PDFs using their keys. Run another review to replace more." :
+      "Select verified copies. Click a key to find the PDF in Zotero.";
     $("copyReview").hidden = !rows.length;
     const order = finished ? ["done","blocked","ready","skip"] : ["blocked","ready","local","skip"];
     for (const row of [...rows].sort((a,b)=>order.indexOf(a.state)-order.indexOf(b.state) ||
@@ -266,6 +268,9 @@ function mountSettings(root, app) {
     const appMode = method === "app";
     const joining = method === "join";
     const admin = method === "create" || method === "rotate" || method === "rekey";
+    $("setupTitle").textContent = !editing ? "Connect a group" :
+      joining ? "Enter team key" : appMode ? "Sign in again" :
+      method === "rekey" ? "Replace token and key" : "Replace token";
     $("options").hidden = !!editing;
     $("repoField").hidden = !!editing || joining;
     $("readOption").hidden = !!editing;
@@ -273,51 +278,64 @@ function mountSettings(root, app) {
     $("folder").placeholder = $("group").value ? defaultFolder(Number($("group").value)) : "Use the group’s default folder";
     $("appField").hidden = !appMode || !!editing;
     $("secretField").hidden = appMode;
-    $("secretLabel").textContent = joining ? "Team key" : admin ? "Fine-grained token for this repository" : "Personal access token";
+    $("secretLabel").textContent = joining ? "Team key" : admin ? "Fine-grained token" : "Personal token";
     $("secret").placeholder = joining ? "zpdf1_…" : admin ? "github_pat_…" : "Paste your personal token";
     $("generate").hidden = joining;
     $("help").textContent = ({
-      join:"Run Zotero sync first. Your group admin supplies the key privately. No GitHub account is needed to join.",
-      create:"Group admins only. Limit the token to this one private repository with Contents read and write. Zotero will sync one encrypted group note. Share the team key separately.",
-      personal:"This token stays on this device. Choose only the PDF repository with Contents access. Classic tokens can grant much broader access.",
-      rotate:"Use a new fine-grained token for this repository. Members keep their team key. Revoke the old token in GitHub.",
-      rekey:"Use a new fine-grained token. Everyone will need the new team key. Revoke the old token in GitHub and share the new key privately.",
-      app:"Use your team’s GitHub App client ID and sign in with your own GitHub account."
+      join:"Sync Zotero first, then enter the key your group admin sent privately.",
+      create:"Admins only. Grant Contents read and write for this repository only. Zotero syncs the encrypted token. Send the team key separately.",
+      personal:"Your token stays on this computer. Limit it to this repository with Contents access.",
+      rotate:"Members keep their team key. Revoke the old token on GitHub after saving.",
+      rekey:"Revoke the old token on GitHub. Send the new team key privately to each member.",
+      app:"Enter your team’s client ID and sign in with your GitHub account."
     })[method];
-    $("sign").textContent = appMode ? "Sign in and preview" : joining ? "Unlock and preview" : "Check access and preview";
+    $("sign").label = appMode ? "Sign in and preview" : joining ? "Unlock and preview" : "Check access and preview";
     $("sign").disabled = !groups.length;
     for (const name of ["repo","client","group","method","readOnly","secret","generate","folder","browse","choose","directories","newFolder","layout"]) $(name).disabled = !!app.job;
+  }
+  // Zotero loads group items lazily. Opening Preferences before visiting
+  // the library must not block the rest of the pane on its settings note.
+  let noteRequest = 0;
+  async function renderNote(group,cfg) {
+    const request = ++noteRequest;
+    let status;
+    try {
+      const note = group && await Zotero.Items.getByLibraryAndKeyAsync(group.libraryID,cfg.note);
+      status = !note || note.deleted ? "Note missing. Sync Zotero." :
+        note.synced ? "Settings synced" : "Sync Zotero to share.";
+    } catch {
+      status = "Note unavailable. Sync Zotero.";
+    }
+    if (request === noteRequest && root.isConnected && cfg === app.config) $("note").textContent = status;
   }
   function render() {
     const cfg = app.previewed?.config || app.config;
     const pending = !!app.previewed, sharing = !!app.previewed?.sharing, busy = !!app.job;
+    const switching = app.previewed?.mode === "share";
     const r = app.result;
     const reviewing = !!app.review;
-    const manage = !!app.config && !busy && !editing && !pending && !reviewing;
+    const manage = !!app.config && (!busy || app.job.syncing) && !editing && !pending && !reviewing;
     const setup = (!cfg || !!editing) && !pending && !app.code && !reviewing;
     $("setup").hidden = !setup;
-    $("destination").hidden = !cfg;
+    $("destination").hidden = !cfg || reviewing;
     if (cfg) {
       const group = groups.find(g => g.id === cfg.group);
       $("name").textContent = group?.name || "Group " + cfg.group;
       $("target").textContent = cfg.repo + "  ·  " + cfg.branch;
       $("path").textContent = storageFolder(cfg.group,cfg.folder) + "/  ·  " +
         (cfg.mirror ? "Zotero collections" : "One folder");
-      const label = cfg.method === "team" ? "Shared token" : cfg.method === "personal" ? "Personal token" : "GitHub App";
-      $("mode").textContent = label + "  ·  " + (cfg.readOnly || !group?.filesEditable ? "Download only" : "Upload and download") +
-        (cfg.paused ? "  ·  Auto-sync paused" : "");
-      $("team").hidden = cfg.method !== "team" || !group?.isAdmin || !group.editable;
-      $("note").hidden = cfg.method !== "team";
-      if (cfg.method === "team") {
-        const note = group && Zotero.Items.getByLibraryAndKey(group.libraryID,cfg.note);
-        $("note").textContent = sharing ? "One encrypted Zotero group note will be saved." :
-          !note || note.deleted ? "Shared note unavailable. Run Zotero sync." :
-          note.synced ? "Zotero marks the shared note synced." : "Shared note saved locally. Run Zotero sync.";
-      }
-      $("renew").textContent = cfg.method === "team" ? "Enter team key" :
-        cfg.method === "personal" ? "Replace token" : "Sign in again";
+      const label = switching ? "Personal token · Change pending" :
+        cfg.method === "team" ? "Shared token" : cfg.method === "personal" ? "Personal token" : "GitHub App";
+      $("mode").textContent = label + "  ·  " + (cfg.readOnly || !group?.filesEditable ? "Download only" : "Upload and download");
+      const admin = group?.isAdmin && group.editable && !group.archived;
+      $("personal").hidden = cfg.method !== "personal" || !admin;
+      $("shared").hidden = cfg.method !== "team";
+      $("team").hidden = cfg.method !== "team" || !admin;
+      if (manage && !busy && cfg.method === "team") void renderNote(group,cfg);
+      $("renew").label = cfg.method === "team" ? "Enter team key…" :
+        cfg.method === "personal" ? "Replace token…" : "Sign in again…";
     }
-    $("status").textContent = app.status;
+    $("status").textContent = r && !picking ? app.status.replace(/\.$/,"") : app.status;
     $("status").classList.toggle("ghp-error", !!app.error);
     $("device").hidden = !app.code;
     $("code").textContent = app.code || "";
@@ -328,7 +346,8 @@ function mountSettings(root, app) {
     const choices = app.previewed?.selection;
     const moves = app.previewed?.moves;
     $("picker").hidden = !picking || !pending;
-    $("changeFolder").hidden = busy || picking || !(choices || (manage && (cfg.method !== "team" || !$("team").hidden)));
+    $("choose").hidden = !picking || !pending || busy;
+    $("changeFolder").hidden = picking || !((choices && !busy) || (manage && (cfg.method !== "team" || !$("team").hidden)));
     const reorganize = app.previewed?.reorganize;
     $("move").hidden = !reorganize || picking;
     if (reorganize) {
@@ -342,17 +361,24 @@ function mountSettings(root, app) {
     $("migration").hidden = !r?.preview || !(r.fromZotero || r.uploads) || picking;
     $("migration").textContent = (r?.fromZotero ? "Missing PDFs will be requested from Zotero Storage. " : "") +
       "Existing Zotero cloud copies stay in place and still use quota.";
-    $("accessWarning").hidden = !sharing || picking || app.previewed.mode === "folder";
-    $("enable").textContent = reorganize ? (moves ? "Move PDFs and save" : "Save layout") :
+    $("switchInfo").hidden = !switching;
+    $("accessWarning").hidden = !sharing || switching || picking || app.previewed.mode === "folder";
+    $("enable").label = reorganize ? (moves ? "Move PDFs and save" : "Save layout") :
       app.previewed?.mode === "folder" ? "Save folder" :
       sharing ? "Save shared settings" : app.config ? "Apply change" : "Enable sync";
     $("enable").hidden = !pending || busy || picking;
     $("back").hidden = (!editing && !pending) || busy;
-    $("stop").hidden = !busy;
-    for (const name of ["manage","sync","audit","pause"]) $(name).hidden = !manage;
-    if (!manage || $("team").hidden) hideKey();
-    $("pause").textContent = cfg?.paused ? "Resume auto-sync" : "Pause auto-sync";
-    $("summary").hidden = !r || picking;
+    $("stop").hidden = !busy || manage;
+    $("actions").hidden = manage || (!busy && reviewing);
+    for (const name of ["manage","syncGroup","renew","disconnect"]) $(name).hidden = !manage;
+    $("sync").label = app.job?.syncing ? "Cancel" : "Sync now";
+    for (const name of ["pause","audit","renew","disconnect","changeFolder","share","show","teamMenu","rotate","rekey","checkRemote"]) {
+      $(name).disabled = busy;
+    }
+    if (busy || !manage || $("team").hidden) hideKey();
+    $("pause").checked = !!cfg && !cfg.paused;
+    $("summary").hidden = $("counts").hidden = !r || picking;
+    $("progress").hidden = !$("status").textContent && $("counts").hidden;
     if (r && previous !== r) {
       const planned = r.preview || r.audit;
       const paths = r.exampleFolders || [];
@@ -361,15 +387,18 @@ function mountSettings(root, app) {
         paths.slice(0,3).join("  ·  ") + (paths.length > 3 ? "  ·  +" + (paths.length-3) + " more" : "") :
         "Unfiled  ·  In the storage folder") : "";
       $("example").hidden = !r.example || !r.preview;
-      $("example").textContent = r.example ? "Example filename  ·  " + r.example : "";
-      $("counts").textContent = (planned ?
-        r.uploads + " to upload  ·  " + r.downloads + " to download" :
-        r.uploaded + " uploaded  ·  " + r.downloaded + " downloaded") +
-        "  ·  " + r.matched + " matching  ·  " + r.issues.length + (r.issues.length === 1 ? " issue" : " issues");
+      $("example").textContent = r.example ? "Filename  ·  " + r.example : "";
+      $("example").title = r.example || "";
+      $("counts").textContent = [
+        planned ? r.uploads && r.uploads + " to upload" : r.uploaded && r.uploaded + " uploaded",
+        planned ? r.downloads && r.downloads + " to download" : r.downloaded && r.downloaded + " downloaded",
+        r.matched && r.matched + " matching",
+        r.issues.length && r.issues.length + (r.issues.length === 1 ? " issue" : " issues")
+      ].filter(Boolean).join(" · ") || "No changes";
       $("extra").textContent = [
         r.stale ? "Run Zotero data sync before updating collection folders" : "",
-        r.folderCount ? r.folderCount + (r.folderCount === 1 ? " collection folder" : " collection folders") : "",
-        r.extraPaths ? r.extraPaths + (r.extraPaths === 1 ? " additional PDF path" : " additional PDF paths") : "",
+        planned && r.folderCount ? r.folderCount + (r.folderCount === 1 ? " collection folder" : " collection folders") : "",
+        planned && r.extraPaths ? r.extraPaths + (r.extraPaths === 1 ? " additional PDF path" : " additional PDF paths") : "",
         r.refiled && !reorganize ? r.refiled + (planned ? " to refile" : " refiled") : "",
         planned && r.bytes ? (r.bytes < 104858 ? "Under 0.1" : (r.bytes / 1048576).toFixed(1)) + " MiB of local PDFs to share" : "",
         planned && r.fromZotero ? r.fromZotero + " to check in Zotero Storage" : "",
@@ -392,7 +421,7 @@ function mountSettings(root, app) {
   $("group").addEventListener("change", () => { $("folder").value = ""; });
   for (const id of ["method","group"]) $(id).addEventListener("change", () => {
     $("secret").value = "";
-    app.update("Preview the transfer before enabling sync.");
+    app.update("");
   });
   doc.defaultView.addEventListener("blur", hideKey);
   app.listeners.add(render);

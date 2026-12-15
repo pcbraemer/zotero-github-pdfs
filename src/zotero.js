@@ -10,7 +10,7 @@ const vault = {
     const current = await this.find();
     if (current) Services.logins.removeLogin(current);
   },
-  async save(config, auth) {
+  async entry(config, auth) {
     // Don't persist plaintext if the platform keystore isn't available.
     const encrypted = await Zotero.OSKeyStore.encrypt(JSON.stringify({
       repo: config.id, client: config.client, group: config.group, method: config.method,
@@ -18,19 +18,36 @@ const vault = {
     }));
     const Login = new Components.Constructor("@mozilla.org/login-manager/loginInfo;1",
       Components.interfaces.nsILoginInfo, "init");
-    const entry = new Login(ORIGIN, null, REALM, "session", encrypted, "", "");
+    return new Login(ORIGIN, null, REALM, "session", encrypted, "", "");
+  },
+  async save(config, auth) {
+    const entry = await this.entry(config,auth);
     const current = await this.find();
     if (current) Services.logins.modifyLogin(current, entry);
     else await Services.logins.addLoginAsync(entry);
   },
-  async load(config) {
-    const login = await this.find();
+  async decode(login, config) {
     check(login && Zotero.OSKeyStore.isEncrypted(login.password), "Sign in again to continue syncing.");
     const stored = JSON.parse(await Zotero.OSKeyStore.decrypt(login.password));
     check(stored.repo === config.id && stored.group === config.group && stored.client === config.client
       && (stored.method || "app") === (config.method || "app") && stored.note === config.note,
       "This sign-in belongs to a different setup. Sign in again.");
     return stored.auth;
+  },
+  async load(config) {
+    return this.decode(await this.find(), config);
+  },
+  // Prepare outside the Zotero transaction so the system keychain can prompt.
+  // Keep the original encrypted login available until the note has committed.
+  async prepareSwitch(personal, access, team, secret) {
+    const next = await this.entry(team,secret);
+    const prior = await this.find();
+    check((await this.decode(prior,personal)).access === access,
+      "The saved token changed. Restart Zotero before sharing it.");
+    return {
+      apply: () => Services.logins.modifyLogin(prior,next),
+      undo: () => Services.logins.modifyLogin(next,prior)
+    };
   }
 };
 

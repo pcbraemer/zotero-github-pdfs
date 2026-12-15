@@ -136,7 +136,7 @@ async function loadTeam(group, key, expected, job) {
   }
   return {...opened, sealed, synced:!!note.synced};
 }
-async function putTeam(config, sealed, previous, job) {
+async function putTeam(config, sealed, previous, job, beforeCommit) {
   const {group,note} = config;
   adminGroup(group);
   job.check();
@@ -160,5 +160,10 @@ async function putTeam(config, sealed, previous, job) {
     job.check();
     item.setNote(teamMarkup(sealed));
     await item.save();
+    if (beforeCommit) {
+      job.check();
+      adminGroup(group);
+      beforeCommit();
+    }
   });
 }

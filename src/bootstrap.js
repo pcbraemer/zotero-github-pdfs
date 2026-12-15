@@ -17,7 +17,7 @@ class Connection {
     this.sleep = sleep;
     this.listeners = new Set();
     this.cache = new Map();
-    this.status = "Preview the transfer before enabling sync.";
+    this.status = "";
     this.resumeAt = 0;
     this.nextWrite = 0;
     this.readSettings();
@@ -33,8 +33,8 @@ class Connection {
       this.status = "Cannot read the saved configuration. Set up the group again.";
     }
   }
-  writeSettings() {
-    Services.prefs.setStringPref(PREF, JSON.stringify(connectionSettings(this.config)));
+  writeSettings(config = this.config) {
+    Services.prefs.setStringPref(PREF, JSON.stringify(connectionSettings(config)));
   }
   update(status, error = false) {
     this.status = status;
@@ -43,14 +43,14 @@ class Connection {
       try { listener(); } catch { this.listeners.delete(listener); }
     }
   }
-  async exclusive(kind, action) {
+  async exclusive(kind, action, {syncing = false} = {}) {
     check(!this.job && !this.closed, "Another sync is running. Please retry when it finishes.");
     if (Date.now() < this.resumeAt) {
       this.update("GitHub rate limit. Retry after " + new Date(this.resumeAt).toLocaleTimeString() + ".", true);
       throw new UserError(this.status);
     }
     const job = {
-      kind, nextWrite: this.nextWrite,
+      kind, syncing, nextWrite: this.nextWrite,
       check() { check(!this.cancelled, "Operation cancelled."); }
     };
     this.job = job;
@@ -113,11 +113,19 @@ class Connection {
       const group = this.config?.group ?? input.group;
       const rotating = mode === "rotate" || mode === "rekey";
       const changingFolder = mode === "folder";
+      const switching = mode === "share";
+      if (switching) {
+        check(this.config?.method === "personal" && !this.previewed,
+          "Start with an active personal token connection.");
+        adminGroup(group);
+        check(!await teamRecord(group,true), "This group already has shared settings. Ask the administrator for the team key.");
+        job.check();
+      }
       check(!changingFolder || this.config, "Set up the group first.");
-      const sharing = mode === "create" || rotating || (changingFolder && this.config.method === "team");
+      const sharing = switching || mode === "create" || rotating || (changingFolder && this.config.method === "team");
       const method = sharing || mode === "join" ? "team" : changingFolder ? this.config.method || "app" : mode;
-      check(["personal","create","join","rotate","rekey","app","folder"].includes(mode), "Choose a sign-in method.");
-      check(!this.config || (this.config.method || "app") === method,
+      check(["personal","create","share","join","rotate","rekey","app","folder"].includes(mode), "Choose a sign-in method.");
+      check(switching || !this.config || (this.config.method || "app") === method,
         "Disconnect before changing how you sign in.");
       groupFor(group);
       this.previewed = null;
@@ -148,7 +156,16 @@ class Connection {
           }, job, this.transport, this.sleep);
           this.code = "";
         } else {
-          auth = personalAuth(input.secret,sharing);
+          if (switching) {
+            // Only reuse the active connection. The form never sees the PAT.
+            const saved = await this.localSecret();
+            check(saved?.access?.startsWith("github_pat_"),
+              "Use Replace token to save a fine-grained token for this repository. Classic tokens cannot be shared.");
+            auth = personalAuth(saved.access,true);
+            config.method = "team";
+          } else {
+            auth = personalAuth(input.secret,sharing);
+          }
           if (sharing) {
             adminGroup(group);
             if (rotating) {
@@ -162,7 +179,7 @@ class Connection {
               config.mirror = old.config.mirror;
               if (mode === "rekey") teamKey = makeTeamKey();
             } else {
-              check(!this.config && !await teamRecord(group,true),
+              check(switching || (!this.config && !await teamRecord(group,true)),
                 "Shared settings already exist. Join with the team key.");
               config.note = Zotero.Utilities.generateObjectKey();
               config.revision = 1;
@@ -188,7 +205,8 @@ class Connection {
       }
       config.folder = storageFolder(group,config.folder);
       checkDestination(snapshot,config.folder);
-      const result = await engine.run({preview:true,snapshot});
+      // Changing access does not require opening, hashing or moving any PDFs.
+      const result = switching ? null : await engine.run({preview:true,snapshot});
       if (sharing) {
         sealed = await sealTeam(config, auth.access, teamKey);
         config.fingerprint = (await openTeam(group,config.note,sealed,teamKey)).config.fingerprint;
@@ -197,10 +215,11 @@ class Connection {
       const selection = selectable ? {...snapshot,canPush:engine.repo.canPush} : null;
       const pending = {config:connectionSettings(config), mode, sharing, previous, sealed, selection,
         secret:method === "team" ? {teamKey} : auth};
+      if (switching) pending.personal = JSON.stringify(connectionSettings(this.config));
       this.validateFolder(pending,result);
       this.previewed = pending;
-      this.result = {...result, preview:true};
-      this.update("Private repository readable. No files or settings have been uploaded.");
+      this.result = result && {...result, preview:true};
+      this.update(switching ? "" : "Access checked. Nothing uploaded.");
     });
   }
   validateFolder(pending,result) {
@@ -247,11 +266,61 @@ class Connection {
     this.result = null;
     this.update("Changes cancelled. No files transferred.");
   }
+  async saveSwitch(config, secret, sealed, access, job) {
+    const personal = this.config;
+    const original = Services.prefs.getStringPref(PREF,"");
+    const expected = this.previewed?.personal;
+    const checkCurrent = () => {
+      job.check();
+      check(personal?.method === "personal" && this.config === personal &&
+        this.auth?.access === access && this.previewed?.config === config &&
+        JSON.stringify(connectionSettings(personal)) === expected &&
+        original && JSON.stringify(connectionSettings(JSON.parse(original))) === expected &&
+        Services.prefs.getStringPref(PREF,"") === original,
+        "The personal connection changed. Go back and check the settings again.");
+      check(!Zotero.Sync.Runner.syncInProgress,"Wait for Zotero’s current sync to finish and retry.");
+    };
+    checkCurrent();
+    // A session-only connection stays session-only. For a saved PAT, never
+    // fall back to clearing the existing login when the keyring is locked.
+    let change;
+    if (!this.sessionOnly) {
+      try { change = await this.store.prepareSwitch(personal,access,config,secret); }
+      catch (e) {
+        if (e instanceof UserError) throw e;
+        throw new UserError("Could not save the team key. Unlock the system keychain and try again.");
+      }
+    }
+    checkCurrent();
+    let applied = false, wrote = false;
+    const hadTag = Zotero.Tags.getID(TEAM_TAG);
+    try {
+      await putTeam(config,sealed,undefined,job,() => {
+        checkCurrent();
+        change?.apply();
+        applied = true;
+        this.writeSettings(config);
+        wrote = true;
+      });
+    } catch (e) {
+      try {
+        if (applied) change?.undo();
+      } finally {
+        if (wrote) Services.prefs.setStringPref(PREF,original);
+        // Zotero 10 caches a newly allocated tag ID even if the transaction
+        // rolled back. Reload it before a retry can reference that missing ID.
+        if (!hadTag && Zotero.Tags.getID(TEAM_TAG)) await Zotero.Tags.init();
+      }
+      throw e;
+    }
+    this.config = config;
+    this.auth = secret;
+  }
   async enable() {
     const changing = !!this.config;
     await this.exclusive("Saving settings…", async job => {
       check(this.previewed, "Preview the connection first.");
-      const {config, secret, sealed, previous, sharing, selection, reorganize, targets} = this.previewed;
+      const {mode, config, secret, sealed, previous, sharing, selection, reorganize, targets} = this.previewed;
       if (sharing) adminGroup(config.group);
       let auth = secret;
       if (config.method === "team") {
@@ -292,13 +361,17 @@ class Connection {
             "GitHub changed since the preview. Check the folder and try again.");
         }
       }
-      if (sharing) await putTeam(config,sealed,previous,job);
-      this.config = config;
-      this.writeSettings();
-      await this.remember(config, config.method === "team" ? secret : engine.repo.auth);
+      if (mode === "share") {
+        await this.saveSwitch(config,secret,sealed,auth.access,job);
+      } else {
+        if (sharing) await putTeam(config,sealed,previous,job);
+        this.config = config;
+        this.writeSettings();
+        await this.remember(config, config.method === "team" ? secret : engine.repo.auth);
+      }
       this.previewed = null;
       this.result = null;
-      this.update(sharing ? "Team settings saved locally. Run Zotero data sync to distribute them." :
+      this.update(sharing ? "Shared settings saved locally." :
         "Connection saved.");
       this.schedule(changing ? 15000 : 600000);
     });
@@ -366,12 +439,12 @@ class Connection {
         this.update("PDF available offline.");
       } else {
         this.result = {...result, audit: options.audit};
-        const action = options.audit ? "Verification finished" : "Sync finished";
+        const action = options.audit ? "Verified at " : "Synced at ";
         this.update(result.stale ? "Collection changes are waiting for Zotero data sync." :
-          action + " at " + new Date().toLocaleTimeString() + ".", result.stale || !!result.issues.length);
+          action + new Date().toLocaleTimeString(), result.stale || !!result.issues.length);
       }
       return result;
-    });
+    }, {syncing:true});
   }
   async fetchMissing(item) {
     if (await item.getFilePathAsync()) return;
@@ -393,7 +466,7 @@ class Connection {
     this.config.paused = !this.config.paused;
     this.writeSettings();
     this.schedule(1000);
-    this.update(this.config.paused ? "Automatic sync paused. Manual sync and opening PDFs still work." :
+    this.update(this.config.paused ? "Automatic sync paused. You can still sync manually." :
       "Automatic sync resumed.");
   }
   async disconnect() {

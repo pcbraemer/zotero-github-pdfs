@@ -1,89 +1,50 @@
-#ghp-root {
-  --ghp-accent: #18665f;
-  --ghp-error: #ac3820;
-  --ghp-rule: color-mix(in srgb, currentColor 19%, transparent);
-  max-width: 42em;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-  padding: 0 2px 20px;
+/* Keep Zotero's own type, heading, button and checkbox styles. */
+#ghp-root { min-width: 0; overflow-wrap: anywhere; }
+#ghp-root [hidden]:not([hidden="false"]) { display: none !important; }
+#ghp-root p { margin: 5px 0; }
+#ghp-destination[hidden] + #ghp-setup label > h2,
+#ghp-destination[hidden] ~ #ghp-review label > h2 { margin-top: .5em !important; }
+#ghp-root #ghp-personal label > h2 { margin-top: 2em !important; }
+#ghp-root #ghp-reclaim { margin-top: 1.5em; border-top: 1px solid var(--color-border); }
+#ghp-root #ghp-reclaim label > h2 { margin-top: 1.2em !important; }
+#ghp-root .ghp-fields { display: flex; flex-direction: column; gap: 3px; }
+#ghp-root .ghp-row {
+  display: grid;
+  grid-template-columns: 8.5em minmax(0, 1fr) auto;
+  column-gap: 8px;
+  min-height: 23px;
+  align-items: center;
 }
-@media (prefers-color-scheme: dark) {
-  #ghp-root { --ghp-accent: #81ded1; --ghp-error: #ffad93; }
+#ghp-root #ghp-setup .ghp-row { grid-template-columns: 10em minmax(0, 1fr) auto; }
+#ghp-root .ghp-row > :nth-child(2):last-child,
+#ghp-root .ghp-row > :nth-child(2):has(+ button[hidden]) { grid-column: 2 / -1; }
+#ghp-root .ghp-row > button { justify-self: end; }
+#ghp-root .ghp-value, #ghp-filing, #ghp-example, #ghp-code { user-select: text; }
+#ghp-root #ghp-example { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#ghp-root input:not([type="checkbox"]), #ghp-root select {
+  font: inherit; margin: 0; min-width: 0; width: 100%; box-sizing: border-box;
 }
-#ghp-root [hidden] { display: none !important; }
-#ghp-root p { margin: 8px 0 12px; }
-#ghp-root .ghp-sub { margin-top: 0; }
-#ghp-root section { margin-block: 14px; }
-#ghp-root label { display: block; font-weight: 600; margin-block: 11px 4px; }
-#ghp-root .ghp-choice {
-  display: flex; align-items: flex-start; font-weight: normal;
-  gap: 7px; margin-block: 14px;
+#ghp-root #ghp-key { font-family: monospace; margin-top: 6px; user-select: text; }
+#ghp-root #ghp-readOption { margin-top: 5px; }
+#ghp-root .ghp-inline, #ghp-root .preferences-button-group { flex-wrap: wrap; row-gap: 5px; }
+#ghp-root .ghp-inline { justify-content: space-between; column-gap: 8px; }
+#ghp-root .ghp-inline .preferences-button-group { margin-top: 0; }
+#ghp-root #ghp-actions { margin-top: 8px; }
+#ghp-root #ghp-progress, #ghp-root #ghp-summary > div:not(:empty) { margin-top: 5px; }
+#ghp-root #ghp-counts, #ghp-reviewCounts { font-variant-numeric: tabular-nums; }
+#ghp-status:not(:empty) + #ghp-counts:not(:empty)::before { content: " · "; }
+#ghp-root .ghp-error, #ghp-root .ghp-blocked, #ghp-root #ghp-session { color: var(--color-invalid); }
+#ghp-root #ghp-issues, #ghp-root #ghp-reviewRows {
+  max-height: 32vh; overflow-y: auto; user-select: text;
 }
-#ghp-root [type="checkbox"] { flex-shrink: 0; margin: 3px 0 0; }
-#ghp-root input[type="text"], #ghp-root input[type="password"], #ghp-root select {
-  font: inherit; width: 100%; min-width: 0; box-sizing: border-box;
-  margin: 0; padding: 7px 9px; border-radius: 6px; border: 1px solid var(--ghp-rule);
-  background: color-mix(in srgb, Canvas 65%, transparent); color: inherit;
+#ghp-root #ghp-issues > div, #ghp-root .ghp-reviewRow {
+  border-top: 1px solid var(--color-border); padding-block: 6px;
 }
-#ghp-root summary { cursor: pointer; color: var(--ghp-accent); font-weight: 600; }
-#ghp-root .ghp-controls { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
-#ghp-root button {
-  appearance: none; font: inherit; color: inherit; margin: 0; padding: 6px 12px;
-  border-radius: 6px; border: 1px solid var(--ghp-rule);
-  background: color-mix(in srgb, currentColor 5%, transparent); cursor: pointer;
+#ghp-root #ghp-reviewRows { border-bottom: 1px solid var(--color-border); }
+#ghp-root .ghp-reviewRow label { display: flex; align-items: flex-start; gap: 5px; }
+#ghp-root .ghp-reviewRow input { flex-shrink: 0; margin: 1px 0 0; }
+#ghp-root .ghp-detail, #ghp-root #ghp-issues > div {
+  display: flex; align-items: baseline; gap: 8px; margin-top: 3px;
 }
-#ghp-root button:hover:enabled { filter: brightness(1.15); border-color: var(--ghp-accent); }
-#ghp-root button:disabled { opacity: .5; cursor: default; }
-#ghp-root button.ghp-primary { background: #18665f; color: white; font-weight: 600; }
-#ghp-root #ghp-status { font-weight: 600; color: var(--ghp-accent); }
-#ghp-root #ghp-status.ghp-error, #ghp-root #ghp-session, #ghp-root #ghp-disconnect { color: var(--ghp-error); }
-#ghp-device, #ghp-destination {
-  border-inline-start: 3px solid var(--ghp-accent);
-  padding: 10px 14px; background: color-mix(in srgb, var(--ghp-accent) 8%, transparent);
-}
-#ghp-code { user-select: text; display: block; margin-bottom: 10px; font: bold 1.55em monospace; letter-spacing: 2px; }
-#ghp-root #ghp-counts { font-variant-numeric: tabular-nums; font-weight: 600; }
-#ghp-root #ghp-issues { max-height: 10em; overflow-y: auto; user-select: text; }
-#ghp-root #ghp-issues div { border-top: 1px solid var(--ghp-rule); margin-top: 6px; padding-top: 6px; }
-#ghp-root #ghp-issues button { font: 0.94em monospace; padding: 2px 5px; }
-#ghp-root small, #ghp-root .ghp-foot { font-size: .92em; opacity: .82; }
-#ghp-root .ghp-foot { padding-top: 12px; border-top: 1px solid var(--ghp-rule); margin-top: 18px; }
-
-#ghp-root .ghp-options { display:grid; gap:0 12px; grid-template-columns:repeat(auto-fit,minmax(min(14em,100%),1fr)); }
-#ghp-root .ghp-options div { min-width:0; }
-#ghp-root .ghp-line { justify-content:space-between; margin-block:10px 4px; }
-#ghp-root .ghp-line label { margin:0; }
-#ghp-root #ghp-generate { background:none; padding:2px; border:0; color:var(--ghp-accent); font-weight:600; }
-#ghp-root #ghp-generate:hover { text-decoration:underline; }
-#ghp-root #ghp-key { font-family:monospace; margin-top:10px; user-select:text; }
-#ghp-root #ghp-note { font-size:.94em; margin-top:4px; }
-#ghp-root #ghp-help { font-size:.95em; margin-top:6px; }
-#ghp-root #ghp-team { border-block:1px solid var(--ghp-rule); padding-block:14px; }
-
-#ghp-root .ghp-inline { display:flex; gap:7px; align-items:stretch; }
-#ghp-root .ghp-inline button { flex-shrink:0; }
-#ghp-root #ghp-path { font-weight:600; color:var(--ghp-accent); user-select:text; }
-#ghp-root #ghp-move { font-weight:600; }
-#ghp-root #ghp-migration, #ghp-root #ghp-accessWarning { font-size:.94em; }
-#ghp-root #ghp-picker { border-top:1px solid var(--ghp-rule); }
-#ghp-root #ghp-filing { color:var(--ghp-accent); font-weight:600; margin-top:5px; user-select:text; }
-#ghp-root #ghp-picker small, #ghp-root #ghp-folderField small { display:block; margin-top:5px; }
-#ghp-root #ghp-example { user-select:text; font-size:.93em; margin-top:5px; }
-
-#ghp-root #ghp-reclaim { border-top: 1px solid var(--ghp-rule); padding-top: 12px; }
-#ghp-root #ghp-reviewCounts { font-variant-numeric: tabular-nums; margin-top: 3px; }
-#ghp-root #ghp-reviewRows {
-  max-height: 36vh; overflow-y: auto; user-select: text;
-  border-block: 1px solid var(--ghp-rule); padding-inline-end: 6px;
-}
-#ghp-root .ghp-reviewRow { padding-block: 8px; }
-#ghp-root #ghp-review .ghp-controls { margin-top: 10px; }
-#ghp-root #ghp-review .ghp-controls button { padding-inline: 9px; }
-#ghp-root .ghp-reviewRow + .ghp-reviewRow { border-top: 1px solid var(--ghp-rule); }
-#ghp-root .ghp-reviewRow label { display: flex; align-items: flex-start; gap: 7px; margin: 0; cursor: pointer; }
-#ghp-root .ghp-reviewRow button { font: .9em monospace; margin-inline-end: 6px; padding: 1px 5px; }
-#ghp-root .ghp-detail { margin-top: 3px; font-size: .94em; }
-#ghp-root .ghp-blocked { color: var(--ghp-error); }
-#ghp-root .ghp-ready, #ghp-root .ghp-done { color: var(--ghp-accent); }
-#ghp-root #ghp-reviewWarning { font-size: .94em; }
-#ghp-root #ghp-replace:enabled { color: var(--ghp-error); border-color: currentColor; font-weight: 600; }
+#ghp-root .ghp-detail button, #ghp-root #ghp-issues button { flex-shrink: 0; }
+#ghp-root #ghp-review .preferences-button-group { margin-top: 8px; }
