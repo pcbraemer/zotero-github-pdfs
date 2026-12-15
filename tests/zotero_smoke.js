@@ -18,8 +18,9 @@ async function screenshot(win, name) {
   const ctx = canvas.getContext("2d");
   if (typeof ctx.drawWindow !== "function") return;
   await pause(120);
-  canvas.width = win.innerWidth;
-  canvas.height = win.innerHeight;
+  const frame = win.document.getElementById("prefs-outer-container");
+  canvas.width = frame.clientWidth;
+  canvas.height = frame.clientHeight;
   ctx.drawWindow(win, 0, 0, canvas.width, canvas.height, "white");
   const bytes = Uint8Array.from(atob(canvas.toDataURL().split(",")[1]), c => c.charCodeAt(0));
   await IOUtils.write(TEST_DIR + "/" + name + ".png", bytes);
@@ -104,7 +105,11 @@ startup = async function (...args) {
     await until(() => win.document.getElementById("ghp-root")?.dataset.mounted, "UI mount");
     const root = win.document.getElementById("ghp-root");
     const $ = id => root.querySelector("#ghp-" + id);
-    check($("status").textContent && $("group").querySelectorAll("option").length === 3, "UI failed to initialize");
+    // Exercise a smaller viewport than Zotero's usual 800 × 600 minimum.
+    const frame = win.document.getElementById("prefs-outer-container");
+    frame.style.maxWidth = "771px";
+    frame.style.maxHeight = "565px";
+    check(!$("setup").hidden && $("group").querySelectorAll("option").length === 3, "UI failed to initialize");
     $("group").value = String(group.id);
     $("repo").value = gh.repo.full_name;
     const selectMode = value => {
@@ -165,6 +170,20 @@ startup = async function (...args) {
     check(!$("secret").value && !await teamRecord(group.id,true), "Preview exposed token or created note");
     check(!root.querySelector('input[type="checkbox"]:not(#ghp-readOnly)') && !$("accessWarning").hidden,
       "Preview should have one direct save action and no sharing checkbox");
+    const keyStore = Zotero.OSKeyStore;
+    const fakeKeyStore = {
+      encrypt: async s => "fake:" + btoa(s), decrypt: async s => atob(s.slice(5)),
+      isEncrypted: s => s.startsWith("fake:")
+    };
+    if (TEST_SWITCH) {
+      $("back").click();
+      selectMode("personal");
+      $("secret").value = fakeToken("initial");
+      $("sign").click();
+      await until(() => !connection.job,"personal setup");
+      Zotero.OSKeyStore = fakeKeyStore;
+      connection.store = vault;
+    }
     $("enable").click();
     await until(() => !connection.job, "first sync");
     check(gh.pdfs.length === 2 && connection.result.uploaded === 1 && connection.config.mirror,
@@ -173,8 +192,90 @@ startup = async function (...args) {
       "Unexpected paper name: " + gh.pdfs[0].path);
     report.paperName = true;
     report.upload = $("counts").textContent;
-    await screenshot(win, "connected");
+    if (TEST_SWITCH) {
+      try {
+        const installed = connection.config;
+        const before = Services.prefs.getStringPref(PREF);
+        const samePAT = async () => (await vault.load(installed)).access === fakeToken("initial");
+        check(installed.method === "personal" && !$("personal").hidden && await samePAT(),
+          "Missing personal switch option");
+        await screenshot(win,"personal");
+        const start = gh.calls.length;
+        connection.auth = null; // Simulate reopening Zotero with only a saved login.
+        $("share").click();
+        await until(()=>!connection.job,"read stored token");
+        check(connection.previewed?.mode === "share" && !$("switchInfo").hidden &&
+          !$("enable").hidden && $("enable").label === "Save shared settings" &&
+          $("setup").hidden && $("changeFolder").hidden && !$("secret").value &&
+          !$("key").value && !root.textContent.includes(fakeToken("initial")) &&
+          !await teamRecord(group.id,true) && connection.config === installed &&
+          Services.prefs.getStringPref(PREF) === before && await samePAT(), "Switch made an early change");
+        await queue(attachment);
+        check(calls===1,"Switching enabled native uploads");
+        await screenshot(win,"switch");
+        $("back").click();
+        check(!connection.previewed && connection.config === installed && await samePAT() &&
+          !await teamRecord(group.id,true) && !$("personal").hidden, "Switch cancellation changed access");
+        report.cancelSwitch = true;
+        $("share").click();
+        await until(()=>!connection.job,"repeat token review");
+        const write = connection.writeSettings;
+        connection.writeSettings = () => { throw Error("Simulated preference failure"); };
+        $("enable").click();
+        await until(()=>!connection.job,"roll back failed switch");
+        connection.writeSettings = write;
+        check(connection.error && connection.config === installed && await samePAT() &&
+          Services.prefs.getStringPref(PREF) === before && !await teamRecord(group.id,true),
+          "Failed switch did not restore the personal login and note");
+        report.switchRollback = true;
+        $("enable").click();
+        await until(()=>!connection.job,"save shared token");
+        check(connection.config.method === "team" && !$("team").hidden && $("personal").hidden &&
+          !$("key").value && $("key").hidden && !connection.previewed,
+          "Switch failed: "+connection.status);
+        const resumed = new Connection(vault);
+        saved = await resumed.localSecret();
+        check(saved.teamKey && !saved.access && await resumed.showTeamKey() === saved.teamKey &&
+          resumed.config.folder === installed.folder && resumed.config.mirror === installed.mirror &&
+          gh.calls.slice(start).every(c=>c.method==="GET"), "Switch changed the destination or touched PDFs");
+        resumed.stop();
+        report.switchSavedPAT = true;
+        await vault.clear();
+      } finally {
+        connection.store = store;
+        Zotero.OSKeyStore = keyStore;
+      }
+    }
+    check(!$("shared").hidden && !$("team").hidden && $("teamMenu").type === "menu" &&
+      $("teamMenu").contains($("rotate")) && $("teamMenu").contains($("rekey")), "Missing admin actions");
+    const lookup = Zotero.Items.getByLibraryAndKeyAsync;
+    try {
+      Zotero.Items.getByLibraryAndKeyAsync = async function (libraryID,key,...rest) {
+        if (key === connection.config.note) throw Error("Simulated unavailable note");
+        return lookup.call(this,libraryID,key,...rest);
+      };
+      connection.update(connection.status);
+      await until(()=>$("note").textContent.includes("unavailable"),"unavailable note status");
+      check(!$("syncGroup").hidden && !$("manage").hidden,"Missing controls while loading note");
+    } finally { Zotero.Items.getByLibraryAndKeyAsync = lookup; }
+    connection.update(connection.status);
+    await until(()=>$("note").textContent.includes("Sync Zotero to share"),"loaded note status");
+    report.noteLoading = true;
+    await screenshot(win, TEST_SWITCH ? "switch-saved" : "connected");
+    report.pane = [frame.clientWidth, frame.clientHeight];
+    const pane = win.document.getElementById("prefs-content");
+    check($("checkRemote").getBoundingClientRect().bottom <= frame.getBoundingClientRect().bottom &&
+      pane.scrollWidth <= pane.clientWidth, "Connected view does not fit: "+[pane.scrollWidth,pane.clientWidth]);
     const first = await teamRecord(group.id);
+    $("sync").click();
+    check(connection.job?.syncing && $("sync").label === "Cancel" &&
+      !$("syncGroup").hidden && !$("manage").hidden && $("disconnect").disabled && $("pause").disabled,
+      "Sync should keep the native settings in place");
+    await until(()=>!connection.job,"manual sync");
+    check(!connection.error && $("counts").textContent === "1 matching" &&
+      !$("disconnect").disabled && $("sync").label === "Sync now", "Missing compact sync summary");
+    await screenshot(win,"synced");
+    report.manualSync = true;
     const changes = [first.note.toResponseJSON({version:1})];
     // Transport the exact native citation and attachment JSON separately from
     // the PDF committed to the simulated repository during the first upload.
@@ -200,16 +301,13 @@ startup = async function (...args) {
     check(gh.calls.every(c => c.token === fakeToken("initial") && !c.url.includes(c.token)), "Unexpected authentication");
     $("show").click();
     await until(() => $("key").value === teamKey, "show team key");
+    check(!$("keyHelp").hidden,"Missing key sharing guidance");
     $("show").click();
-    check(!$("key").value && $("key").hidden, "Reveal not cleared");
+    check(!$("key").value && $("key").hidden && $("keyHelp").hidden, "Reveal not cleared");
     report.sharedNote = true;
     // Exercise the real isolated login manager without touching the host keychain.
-    const realStore = Zotero.OSKeyStore;
     try {
-      Zotero.OSKeyStore = {
-        encrypt: async s => "fake:" + btoa(s), decrypt: async s => atob(s.slice(5)),
-        isEncrypted: s => s.startsWith("fake:")
-      };
+      Zotero.OSKeyStore = fakeKeyStore;
       await vault.save(connection.config, saved);
       const changed = makeTeamKey();
       await vault.save(connection.config, {teamKey:changed,access:fakeToken("notpersisted")});
@@ -218,7 +316,7 @@ startup = async function (...args) {
       await vault.clear();
       check(!await vault.find(), "Login removal failed");
       report.loginStore = true;
-    } finally { Zotero.OSKeyStore = realStore; }
+    } finally { Zotero.OSKeyStore = keyStore; }
     await queue(attachment);
     check(calls === 1, "Native PDF upload was not suppressed");
     await queue(book);
@@ -237,7 +335,9 @@ startup = async function (...args) {
     const second = await addPDF();
     check(connection.timer, "Auto-sync was not scheduled");
     const previousTimer = connection.timer;
-    await Zotero.Notifier.trigger("modify", "item", [second.id]);
+    // Deliver this synthetic event synchronously with the assertion. A
+    // background indexing transaction can otherwise queue it until commit.
+    await Zotero.Notifier.trigger("modify", "item", [second.id], {[second.id]:{}}, true);
     check(previousTimer !== connection.timer, "Notifier did not schedule sync");
     connection.schedule(1);
     await until(() => !connection.job && gh.pdfs.length === 4, "automatic sync");
@@ -293,7 +393,15 @@ startup = async function (...args) {
     await screenshot(win, "conflict");
     const peer = new Connection({load:async () => ({teamKey})},send,connection.sleep);
     check((await peer.sync()).matched === 2, "Second session could not read team settings");
-    $("rotate").click();
+    async function manageAccess(id) {
+      const menu = $("teamMenu").querySelector("menupopup");
+      $("teamMenu").open = true;
+      await until(()=>menu.state === "open","access menu");
+      check(!$(id).disabled && !$(id).hidden, "Missing menu action: "+id);
+      menu.activateItem($(id));
+      await until(()=>!$("setup").hidden && menu.state === "closed","access menu "+id);
+    }
+    await manageAccess("rotate");
     $("secret").value = fakeToken("replacement");
     $("sign").click();
     await until(() => !connection.job,"rotation preview");
@@ -309,7 +417,7 @@ startup = async function (...args) {
     check(replaced.note.key === first.note.key, "Unexpected second note");
     changes.push(replaced.note.toResponseJSON({version:2}));
     report.rotation = true;
-    $("rekey").click();
+    await manageAccess("rekey");
     $("secret").value = fakeToken("rekeyed");
     $("sign").click();
     await until(() => !connection.job, "rekey preview");
@@ -393,9 +501,10 @@ startup = async function (...args) {
     await IOUtils.writeUTF8(TEST_DIR + "/changes.json", JSON.stringify(changes));
     await IOUtils.writeUTF8(TEST_DIR + "/test-keys.json", JSON.stringify([teamKey,nextKey]));
     report.rekey = true;
+    check($("pause").checked,"Automatic sync should start checked");
     $("pause").click();
     const reopened = new Connection(store);
-    check(connection.config.paused && reopened.config.paused && reopened.config.folder === "Research/Reading list",
+    check(!$("pause").checked && connection.config.paused && reopened.config.paused && reopened.config.folder === "Research/Reading list",
       "Pause or folder did not persist");
     await connection.disconnect();
     check(!saved && !Services.prefs.prefHasUserValue(PREF), "Disconnect left credentials");
@@ -430,6 +539,7 @@ startup = async function (...args) {
     await until(() => !connection.job, "personal token enable");
     check(saved.access === fakeToken("private") && !Services.prefs.getStringPref(PREF).includes(saved.access),
       "Local personal token was not stored separately");
+    check($("personal").hidden, "A non-admin saw the switch button");
     report.personal = true;
     await testStorage({group,book,gh,nativeFetch,report,win});
     checkFiling();

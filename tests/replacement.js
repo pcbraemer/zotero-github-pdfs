@@ -122,7 +122,7 @@ async function testReplacements({group,standalone,win,$,report}) {
     await until(()=>!connection.job,"review after refusal");
     await screenshot(win,"blocked");
     $("selectReady").click();
-    check($("replace").textContent.includes("3 PDFs"),"Eligible selection: "+dump());
+    check($("replace").label.includes("3 PDFs"),"Eligible selection: "+dump());
     await screenshot(win,"review");
     let prompted=0;
     confirmReplacement = (w,name,count) => {

@@ -14,7 +14,8 @@ async function testInstallation() {
     }
     const root = win.document.getElementById("ghp-root");
     if (!root?.dataset.mounted || !root.querySelector("#ghp-sign").disabled ||
-        !root.querySelector("#ghp-status").textContent || root.querySelector("#ghp-repo").value ||
+        root.querySelector("#ghp-setup").hidden || !root.querySelector("#ghp-syncGroup").hidden ||
+        root.querySelector("#ghp-sign").label !== "Check access and preview" || root.querySelector("#ghp-repo").value ||
         root.querySelector("#ghp-client").value ||
         Services.prefs.prefHasUserValue("extensions.github-pdfs.connection")) {
       throw Error("Unexpected defaults in new profile");

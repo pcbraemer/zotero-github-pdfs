@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT))
 from build import build, MANIFEST
 
 
-def run(xpi, original=False, received=None):
+def run(xpi, original=False, received=None, switch=False):
     binary = os.environ.get('ZOTERO_BIN', '/Applications/Zotero.app/Contents/MacOS/zotero')
     with tempfile.TemporaryDirectory(prefix='zotero-pdf-test-') as name:
         base = Path(name).resolve()
@@ -42,6 +42,8 @@ def run(xpi, original=False, received=None):
             "network.proxy.type": 1, "network.proxy.http": "127.0.0.1", "network.proxy.http_port": 1,
             "network.proxy.ssl": "127.0.0.1", "network.proxy.ssl_port": 1
         }
+        if os.environ.get("TEST_DARK") in ("0", "1"):
+            prefs["ui.systemUsesDarkTheme"] = int(os.environ["TEST_DARK"])
         (profile / 'user.js').write_text(''.join(f'user_pref("{k}", {json.dumps(v)});\n' for k,v in prefs.items()))
         target = extensions / (MANIFEST['applications']['zotero']['id'] + '.xpi')
         if original:
@@ -63,7 +65,8 @@ def run(xpi, original=False, received=None):
                         runner = '\n'.join((ROOT / "tests" / f).read_text() for f in
                                            ("fake-github.js", "migrate.js", "replacement.js",
                                             "teammate.js" if received else "zotero_smoke.js"))
-                        content += ('\nconst TEST_DIR = ' + json.dumps(str(base)) + ';\n' + runner).encode()
+                        content += ('\nconst TEST_DIR = ' + json.dumps(str(base)) +
+                                    ';\nconst TEST_SWITCH = ' + json.dumps(switch) + ';\n' + runner).encode()
                     package.writestr(file, content)
         args = [binary, '-no-remote', '-profile', str(profile), '-datadir', str(data),
                 '-headless', '-ZoteroDebugText']
@@ -91,5 +94,6 @@ def run(xpi, original=False, received=None):
 if __name__ == '__main__':
     xpi = build()
     run(xpi, original=True)
-    sync_fixture = run(xpi)
+    run(xpi)
+    sync_fixture = run(xpi, switch=True)
     run(xpi, received=sync_fixture)
