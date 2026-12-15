@@ -4,6 +4,8 @@ Use Zotero 10 desktop. Install the `.xpi` file directly from **Tools → Plugins
 
 **Test with a disposable group first.** Enabling sync covers every eligible PDF in the chosen group, including those outside the current collection. Only run one file-sync plugin for this group.
 
+**Already connected?** Install the [latest XPI](https://github.com/pcbraemer/zotero-github-pdfs/releases/latest) over the existing plugin. Leave it installed and connected during the upgrade. Check **Access** in the first section. If it says **Shared token**, keep using your existing key. For **Personal token**, you can [switch to shared access](#switch-an-existing-personal-token) or keep the current setup.
+
 ## Repository owner
 
 1. Create a dedicated [private GitHub repository](https://github.com/new). Initialize it with a README so a default branch exists and allow direct writes to that branch. Keep papers separate from the plugin source. The plugin refuses public, internal, archived and forked repositories.
@@ -75,10 +77,26 @@ Leave managed filenames and the small `.zotero-collections.json` file alone in G
 
 The plugin saves the team key locally using the OS key store and Zotero’s login manager. If the key store is unavailable the session stays in memory. Use **Enter team key** after restarting.
 
+## Switch an existing personal token
+
+The group owner or an administrator can enable shared access using the fine-grained token already on this computer. The switch keeps the private repository, branch, folder, collection layout, local download-only choice and automatic sync setting. It does not move or reupload PDFs.
+
+1. Run Zotero data sync first. Under **Settings → GitHub PDFs → Shared library settings**, choose **Switch to shared token…**.
+
+   ![An admin’s personal connection with the switch button](personal.png)
+
+2. Check the group and destination. Use **Review token permissions on GitHub…** to check that the token only grants access to the intended private PDF repository. For uploads, grant **Contents → Read and write**. The plugin checks repository access but cannot detect excess permissions. Anyone holding both the note and the key can use all of them.
+
+   ![Review of the existing destination and token permissions before saving](switch.png)
+
+3. Choose **Back** to stay in personal mode, or **Save shared settings** to create the encrypted group note. Sync Zotero, then select **Show team key**. Store the key safely and send it separately through a secure channel. Keep the note and the key separate. Follow [Each teammate](#each-teammate) on the other computers.
+
+If you use a classic token, first use **Replace token…** on the Access row to save a fine-grained token. If shared settings already exist, ask the administrator for the current key. The switch refuses to overwrite a team note. If the keychain is locked, unlock it and retry. A session-only sign-in stays session-only, so keep a secure copy of the new key before quitting Zotero.
+
 ## Replace or revoke access
 
-- **Routine renewal** — Before the token expires, sync Zotero. An administrator selects **Replace token**, previews a new token scoped to the same repository and saves. Sync Zotero again. Teammates receive the replacement through the same note using their existing key. Revoke the old token in [GitHub token settings](https://github.com/settings/personal-access-tokens).
-- **Departure or suspected leak** — Revoke the old token on GitHub immediately and remove any direct repository and group access. Select **Replace token and key** with a fresh token. Save, sync Zotero and privately distribute the new key to the remaining members. They sync Zotero and select **Enter team key → Unlock and preview → Apply change**. Removing someone from Zotero alone leaves old copies of the token usable until it is revoked. Previously downloaded files stay on their computers.
+- **Routine renewal** — Before the token expires, sync Zotero. An administrator selects **Manage access → Replace token…**, previews a new token scoped to the same repository and saves. Sync Zotero again. Teammates receive the replacement through the same note using their existing key. Revoke the old token in [GitHub token settings](https://github.com/settings/personal-access-tokens).
+- **Departure or suspected leak** — Revoke the old token on GitHub immediately and remove any direct repository and group access. Select **Manage access → Replace token and key…** with a fresh token. Save, sync Zotero and privately distribute the new key to the remaining members. They sync Zotero and select **Enter team key → Unlock and preview → Apply change**. Removing someone from Zotero alone leaves old copies of the token usable until it is revoked. Previously downloaded files stay on their computers.
 - **Lost key** — Ask an administrator with a working setup to use **Show team key**. If no one has the key, revoke the token. Coordinate a fresh setup using the same repository after backing up the group and retiring the old settings note. Never paste a token into a Zotero note.
 
 ## Individual access
@@ -106,7 +124,7 @@ In Zotero choose **GitHub App**, enter the repository and client ID, and select 
 
 - Use two desktop profiles and a disposable group with one self-created test PDF. Check that the first computer uploads it, the other downloads it, and an annotation made in Zotero appears on the first after normal Zotero data sync. Restart both and verify a PDF opens offline.
 - Back up your library, leave Zotero data sync enabled and run it before the preview. Start on a computer that can edit group files and write to the private repository. Avoid adding files from other desktops during migration.
-- Review the preview. **To upload** counts local PDFs ready to share. **To download** counts PDFs already in GitHub that are missing locally. **To check in Zotero Storage** counts missing files whose records might have a cloud copy. The preview never downloads those copies.
+- Review the counts. The pane hides zero counts. **To upload** counts local PDFs ready to share. **To download** counts PDFs already in GitHub that are missing locally. **To check in Zotero Storage** counts missing files whose records might have a cloud copy. The preview never downloads those copies.
 - Save and keep Zotero open. The plugin uploads existing local PDFs. When a PDF is absent locally and in GitHub, it requests the file from Zotero Storage, checks the file and checksum, saves it locally, uploads it and verifies the copy by reading it back from GitHub. A download-only computer can retrieve a missing file locally. A writable desktop must complete the upload.
 - Check **retrieved from Zotero Storage**, **transfers verified on GitHub** and any issues. Select **Sync now** to resume after an interruption. Run **Verify files** and check that a second computer can open the PDFs. Verification downloads matching GitHub files to check them and makes no changes.
 - When upgrading from 0.2.0 or 0.3.0, update all desktops first. The first full sync with write access adds paper titles to existing key-only filenames using the same Git blobs. The plugin can still read older shared notes. Once an administrator saves a new note, earlier versions cannot open it.
@@ -146,13 +164,13 @@ A local pass means no local blocker was detected. The size on disk is the sum of
 4. Use **Copy report** to keep the mapping from new to old attachment keys. Run normal Zotero sync on both desktops. Open the **new** attachments on the second desktop and check the paper, its collections and the PDF. If something is wrong, keep the old files and restore the affected original attachment from Trash. This can temporarily leave two attachments under one paper.
 5. Once satisfied, permanently remove **only the old attachment items identified in the report** from group Trash, then sync Zotero. Leave unrelated items and parent citations alone. [Zotero continues counting files in Trash against the owner’s quota](https://www.zotero.org/support/kb/storage_quota_and_local_storage). The plugin never empties Trash. Zotero’s own automatic cleanup can still apply.
 
-![Replacement results with new keys, original keys in Trash and a late annotation refusal](replaced.png)
+![Replacement results with new keys, original keys in Trash and blocked papers](replaced.png)
 
 The replacement retains the PDF bytes, filename, attachment title, source URL, access date, tags and parent. Creation history and local reading position can change. Both keys keep paths in GitHub for recovery, sharing the same Git blob. A repository ZIP may contain both paths. Old paths and interrupted attempts can appear as remote files without a matching active record. No GitHub path is removed during replacement.
 
 ### Annotated papers
 
-Keeping the original attachment is the safest option. Zotero also supports [exporting a PDF with annotations](https://www.zotero.org/support/kb/annotations_in_database). If a manual migration is essential, try it on a copy first. Pause automatic GitHub sync, export the annotated PDF, attach it as a new stored file to the same citation and use **File → Import Annotations…** in the new PDF reader before the first GitHub upload. Importing can change PDF bytes. Verify all markup, comments and authorship. New attachment and annotation keys cannot preserve old links automatically. A PDF export cannot carry over attachment notes and relations. Keep the original if anything is missing.
+Keeping the original attachment is the safest option. Zotero also supports [exporting a PDF with annotations](https://www.zotero.org/support/kb/annotations_in_database). If a manual migration is essential, try it on a copy first. Clear **Sync automatically every 10 minutes**, export the annotated PDF, attach it as a new stored file to the same citation and use **File → Import Annotations…** in the new PDF reader before the first GitHub upload. Importing can change PDF bytes. Verify all markup, comments and authorship. New attachment and annotation keys cannot preserve old links automatically. A PDF export cannot carry over attachment notes and relations. Keep the original if anything is missing.
 
 ## Troubleshooting
 
