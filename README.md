@@ -4,7 +4,7 @@ Keep adding and opening papers in a Zotero group as usual. **Zotero syncs citati
 
 This desktop plugin handles one selected group per profile. Other groups, personal libraries and other file types continue using Zotero’s own sync. It uses GitHub’s REST API directly. You can run it without installing Git, registering a GitHub App or hosting a server.
 
-**[Download the v0.5.0 installer](https://github.com/pcbraemer/zotero-github-pdfs/raw/refs/heads/main/zotero-github-pdfs-0.5.0.xpi)** · [Setup guide](docs/SETUP.md) · [Build from source](docs/DEVELOPMENT.md#reproduce-the-build)
+**[Download the v0.5.0 installer](https://github.com/pcbraemer/zotero-github-pdfs/releases/download/v0.5.0/zotero-github-pdfs-0.5.0.xpi)** · [Token setup](#create-a-github-token) · [Join a group](#join-with-a-team-key) · [Setup guide](docs/SETUP.md) · [Build from source](docs/DEVELOPMENT.md#reproduce-the-build)
 
 Use a separate private repository for your group’s papers. Keep PDFs, tokens and team keys out of this public project and its issues.
 
@@ -24,15 +24,61 @@ The SHA-256 checksum for `zotero-github-pdfs-0.5.0.xpi` is
 
 ## Get started
 
-1. Install the XPI in **Tools → Plugins → gear → Install Plugin From File…**. Sync Zotero and open **Settings → GitHub PDFs**.
-2. A [group administrator](docs/SETUP.md#repository-owner) can choose **Set up shared token**, enter a dedicated private repository and a fine-grained token, choose a [storage folder](docs/SETUP.md#storage-folder-and-filenames), preview the transfers and select **Save shared settings**. Zotero syncs one encrypted settings note. Share the generated team key separately.
-3. [Teammates](docs/SETUP.md#each-teammate) sync Zotero, choose **Join with team key**, paste the key once, preview and select **Enable sync**. They need no GitHub account in this mode.
+Download the `.xpi` file. In Zotero, open **Tools → Plugins → gear → Install Plugin From File…** and select it. Run Zotero sync, open **Settings → GitHub PDFs** and select your group. **Try one test PDF in a disposable group first.** Enabling sync covers every eligible PDF in the group, including existing papers outside the selected collection.
 
-Anyone with the note and key can recover the credential and use all its permissions. GitHub [advises against sharing personal access tokens](https://docs.github.com/en/rest/authentication/keeping-your-api-credentials-secure). For individual access, choose [Personal token or GitHub App](docs/SETUP.md#individual-access). The installer contains no group credentials.
+| Your situation | Choose under **Access** | What you need |
+| --- | --- | --- |
+| A group admin sent you a team key | [Join with team key](#join-with-a-team-key) | Just the key and your Zotero group membership. Skip GitHub setup. |
+| You want to use your own GitHub identity | [Personal token](#create-a-github-token) | Your own access to the private repository and a token that stays on your computer. |
+| You administer the group and teammates have no GitHub accounts | [Set up shared token](#create-a-github-token) | One fine-grained token for the private repository and a secure way to send the team key. |
 
-Try one test PDF in a disposable group first. Enabling sync covers **all existing and future stored PDFs** in the selected group. Read the [migration steps](docs/SETUP.md#pilot-and-migration) before switching. The plugin uploads local PDFs and retrieves missing ones from Zotero Storage for transfer to GitHub. **Existing Zotero cloud copies still use the owner’s quota.** [Zotero ties them to the group attachment records](https://forums.zotero.org/discussion/92065/storage-full-how-to-remove-uploaded-files). Normal sync preserves these records and their annotations.
+GitHub [advises against sharing personal access tokens](https://docs.github.com/en/rest/authentication/keeping-your-api-credentials-secure). Prefer individual credentials when possible. In shared mode, **anyone with the encrypted Zotero note and the team key can recover the token and use all its permissions**, even a read-only group member. GitHub attributes those requests to the token owner.
+
+### Join with a team key
+
+1. Accept the Zotero group invitation. After the admin has synced the shared settings, sync Zotero on your computer.
+2. Select **Join with team key** and paste the key beginning with `zpdf1_` into **Team key**. You can skip creating a GitHub account or token.
+3. Choose **Unlock and preview**, check the group, repository and folder, then select **Enable sync**. Open the test PDF. **Download only on this computer** stops local uploads but leaves the shared token’s permissions unchanged.
+
+<details>
+<summary>See where to paste the team key in Zotero</summary>
+
+![Joining a test group through the Team key field](docs/join.png)
+
+</details>
+
+### Create a GitHub token
+
+1. **Prepare the storage repository.** The owner [creates a private repository](https://github.com/new) for this group, for example `study-papers`. Turn on **Add a README** so the default branch exists. Use a fresh repository that allows direct commits. If the team already has one, use that same repository. The plugin rejects public repositories and forks.
+2. **Open the token form.** In Zotero choose **Personal token** or, as the group owner or administrator, **Set up shared token**. In **Private repository**, enter `your-username/study-papers` using the actual owner and repository name. Omit the URL and folder path. For a personal download-only token, tick **Download only on this computer** now. Click **Create token on GitHub**.
+3. **Check the GitHub account.** Sign in to the account that owns the repository or has the required organization access. You can also [open the form directly](https://github.com/settings/personal-access-tokens/new) via **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**. Shared mode rejects classic tokens.
+4. **Review the fields below.** The plugin suggests a name, owner, expiration and Contents permission. You must still select the specific repository yourself.
+
+| GitHub field | What to select |
+| --- | --- |
+| **Token name** | A recognizable name such as `Zotero PDFs – study group`. |
+| **Expiration** | The plugin suggests 30 days. Choose a short lifetime and record the renewal date. |
+| **Resource owner** | The account or organization before the slash in `owner/study-papers`. |
+| **Repository access** | Choose **Only select repositories**, then select **only** `study-papers` in the dropdown. Leave the public plugin repository out. |
+| **Permissions → Repository permissions → Contents** | Use **Add permissions** if needed. Choose **Read and write** for uploads and folder moves, or **Read-only** for personal download-only access. |
+| **Metadata** | Keep the automatic read access. Leave all other optional repository, organization and account permissions off. |
+
+5. **Generate and copy the token.** Check the selected repository and permissions again, click **Generate token** and copy the entire value beginning with `github_pat_` before leaving GitHub. Paste it only into the plugin’s token field. Keep it out of notes, issues, screenshots and messages. If GitHub shows **Pending**, wait for the organization to approve access.
+6. **Check before syncing.** Choose a [storage folder](docs/SETUP.md#storage-folder-and-filenames) and click **Check access and preview**. Confirm the group, repository, branch, folder and file counts. Preview checks read access without uploading. It cannot prove write access or detect excess token permissions.
+
+![Zotero settings showing the private repository, Create token on GitHub button and masked token field for a test group](docs/setup.png)
+
+### Finish setup and test
+
+- **Personal access** — Select **Enable sync**. Each contributor sets up their own access. If the owner or repository is missing from the token form, check the signed-in account. [GitHub limits fine-grained tokens for outside collaborators](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#fine-grained-personal-access-tokens-limitations). The [GitHub App option](docs/SETUP.md#optional-github-app) supports individual sign-ins.
+- **Shared access** — Select **Save shared settings** and run Zotero sync. The plugin encrypts the token and destination in a group note. Under **Shared library settings**, select **Show team key** and send the key privately through a separate secure channel. Keep the key out of Zotero and GitHub. Teammates can now [join with their key](#join-with-a-team-key).
+- **Verify** — Saving starts transfers. Check that the test PDF appears in the private repository, run **Verify files** and open it on a second desktop. If preview works but upload fails, check **Contents → Read and write**, branch rules and Zotero file-editing rights. [Troubleshoot access errors](docs/SETUP.md#troubleshooting).
+
+Before expiry, create a fresh token for the same repository and use **Replace token**. For shared access, sync Zotero so teammates receive the update with their existing key. Revoke the old token in [GitHub token settings](https://github.com/settings/personal-access-tokens). If someone leaves or a secret leaks, revoke the token immediately and follow [Replace token and key](docs/SETUP.md#replace-or-revoke-access).
 
 ## Check existing PDFs before replacing them
+
+Read the [migration steps](docs/SETUP.md#pilot-and-migration) before switching. The plugin uploads local PDFs and retrieves missing ones from Zotero Storage for transfer to GitHub. **Existing Zotero cloud copies still use the owner’s quota.** [Zotero ties them to the group attachment records](https://forums.zotero.org/discussion/92065/storage-full-how-to-remove-uploaded-files). Normal sync preserves these records and their annotations.
 
 Select the group in **Settings → GitHub PDFs → Check local PDFs**. No GitHub account or token is needed for this check. It lists paper titles and reasons for any refusals, including highlights and attachment links. **Copy report** keeps the results available after closing the pane.
 
@@ -41,8 +87,6 @@ After the initial transfer, **Review replacements** also checks Zotero Storage, 
 **Verify the new PDFs on another desktop before permanently removing any originals.** The plugin never empties Trash. Follow the [replacement guide](docs/SETUP.md#free-space-for-existing-group-pdfs) to finish safely.
 
 ![Local review naming papers and explaining why they are blocked](docs/local-review.png)
-
-![Setting up a shared token in a test group](docs/setup.png)
 
 ## Where PDFs go
 
