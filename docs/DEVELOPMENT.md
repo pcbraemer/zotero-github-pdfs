@@ -8,17 +8,27 @@ Use Python 3.10+ and Node.js 22+ for development. End users need only Zotero des
 
 ```sh
 python3 build.py
+python3 tests/test_release.py -v
 node --test tests/*.test.js
 node tests/volume.js
 python3 tests/zotero_smoke.py
 ```
 
-The Python build concatenates the JavaScript modules in dependency order and packages an explicit set of files with fixed timestamps. It prints a SHA-256 checksum. The output is `dist/zotero-github-pdfs-0.6.0.xpi`. Use `python3 build.py --source` to also archive a clean source snapshot. It excludes the installer, any local profiles and everything outside the source allowlist.
+The Python build concatenates the JavaScript modules in dependency order and packages the bootstrap script, icon, settings markup, stylesheet and manifest with fixed timestamps. It prints the SHA-256 checksum and writes two release assets into `dist/v<version>/`. Use `python3 build.py --source` to also archive a clean source snapshot. It excludes the installer, local profiles and everything outside the source allowlist.
 
-The packaged XPI includes the bootstrap script, icon, settings markup, stylesheet and manifest only. Zotero 10 requires an update URL. The manifest uses the reserved domain `updates.invalid`. Update manually with a trusted XPI.
+## Publish a stable update
+
+1. Bump `version` in `src/manifest.json`, keeping the existing plugin ID and update URL. Check the Zotero compatibility range. Run the build and tests above. Update the installer link and checksum in the README. Commit the version together with its code, docs and tests.
+2. On GitHub, create a release for that commit with the matching tag, for example `v0.7.0`. Attach **both** files from the same build directory, for example `dist/v0.7.0/zotero-github-pdfs-0.7.0.xpi` and `dist/v0.7.0/updates.json`. Keep the generated names. Publish the stable release as **Latest**. Keep previews marked as pre-releases.
+3. Download [the live update manifest](https://github.com/pcbraemer/zotero-github-pdfs/releases/latest/download/updates.json). Verify its version and compatibility, download its `update_link` and compare the SHA-256 checksum with `update_hash`. Test **Check for Updates** on a disposable profile with an earlier update-enabled build. For a correction, publish a higher version with a new tag.
+
+Zotero’s own plugin manager follows the [GitHub latest release link](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases) in `applications.zotero.update_url`. It reads the [Zotero update format](https://github.com/zotero/make-it-red/blob/main/updates-1.1.json.tmpl). Each entry points at an installer under its own tag, so it remains valid if another release appears during a download. The checksum detects a mismatched installer. It cannot authenticate the publisher independently because the same repository distributes both files.
+
+The plugin does not poll for releases or use PDF repository credentials for updates. No hosted service or GitHub Actions workflow is needed. A commit to `main` alone does not distribute an update. Omitting `updates.json` from the latest release breaks update checks. Versions through v0.6.0 used a placeholder URL and need one manual upgrade.
 
 ## Tests
 
+- The Python release tests build in a clean directory, compare repeat builds, reject an unexpected update URL, and check that changing the version and compatibility regenerates the correct link, hash and update metadata. The Zotero smoke tests check native update eligibility, group list refresh, empty group and team key guidance, and successful joining.
 - The Node tests cover authorization polling, rotation of expiring credentials, transport privacy, repository identity, malformed trees, competing writers, cancellation, corruption, partial failures, retries and idempotence. Team tests cover credential formats, note authentication, duplicate and stale settings, group roles, archived groups, mid-transfer rotation and saved 0.1.0 app connections. Transfer tests cover legacy 0.2.0 notes and paths, encrypted folder changes, Unicode filenames, path conflicts, interrupted moves, unsafe redirects, invalid metadata, download-only clients and failed readback. Collection tests cover direct memberships, nested and unfiled PDFs, stable labels for collisions, conflicting copies, malformed markers, stale versions, 0.3.0 upgrades and reversible layout changes.
 - Replacement tests cover local-only review, unsafe or unverifiable PDFs, changes during selection, cancellation, stale clients, server errors, access loss, failed readback and concurrent GitHub changes. The Zotero smoke test adds a real highlight after review, uses the native PDF worker to detect embedded markup, accepts a publisher hyperlink, checks notes and tags, tests cancellation and exercises a transaction rollback after a simulated Trash failure. The second profile processes the original and replacement records through Zotero data sync and retrieves the replacement by its new key with read-only permissions. All HTTP services are simulated. The test substitutes the answer to the confirmation dialog.
 - The volume test simulates two peers sharing 250 distinct 2 MiB binary fixtures. It simulates cloud retrieval, uploads each fixture, verifies it by reading the blob back, files each under two collection paths, moves all 500 paths in one commit without reuploading a PDF and compares each of the 250 downloads on a second desktop. PDF transfers are counted at the simulated HTTP boundary. Network latency and write delays are omitted. This tests data transfer with synthetic bytes. It does not measure PDF parsing or network speed.
@@ -73,7 +83,7 @@ A full writable sync also upgrades older filenames using known Zotero titles. A 
 
 - This repository has no license file. The author has not selected a license for the original source and artwork.
 - Keep the plugin repository and the private PDF repository separate. Use only synthetic examples and screenshots in public material.
-- Keep the extension ID `github-pdfs@zotero-plugins.local` unchanged so an upgrade preserves the connection. Updates are manual until an HTTPS update manifest is hosted.
+- Keep the extension ID `github-pdfs@zotero-plugins.local` unchanged so an upgrade preserves the connection. Follow [Publish a stable update](#publish-a-stable-update) for each release.
 - Validate a production XPI without test hooks on two machines. Check authorization, access loss, token refresh after expiration, offline reading, restart, duplicate additions, conflicting revisions and normal Zotero annotation sync. Verify actual primary and secondary limits on a small import before migrating a full library.
 - Retest supported Zotero versions and the target operating systems. Verify the release archive and checksums before publishing.
 

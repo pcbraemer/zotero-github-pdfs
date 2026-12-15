@@ -1,7 +1,8 @@
-"""Reproducible, dependency-free Zotero package and optional source snapshot."""
+"""Build a Zotero installer, its GitHub release update manifest and optional source snapshot."""
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
@@ -11,6 +12,8 @@ MANIFEST = json.loads((SRC / "manifest.json").read_text())
 MODULES = ("github", "team", "sync", "storage", "zotero", "replacement", "settings", "bootstrap")
 ASSETS = ("manifest.json", "icon.svg", "settings.xhtml", "settings.css")
 NAME = f'zotero-github-pdfs-{MANIFEST["version"]}'
+RELEASES = 'https://github.com/pcbraemer/zotero-github-pdfs/releases'
+UPDATE_FILE = 'updates.json'
 
 
 def bootstrap():
@@ -21,7 +24,7 @@ def bootstrap():
 
 def archive(filename, files):
     path = ROOT / 'dist' / filename
-    path.parent.mkdir(exist_ok=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(path, 'w') as package:
         for name, data in files.items():
             entry = ZipInfo(name)
@@ -35,10 +38,35 @@ def archive(filename, files):
     return path
 
 
+def update_manifest(manifest, xpi):
+    """Advertise exactly this installer, even if Latest changes during an update."""
+    app = manifest['applications']['zotero']
+    version = manifest['version']
+    update = {
+        'version': version,
+        'update_link': f'{RELEASES}/download/v{version}/{xpi.name}',
+        'update_hash': 'sha256:' + hashlib.sha256(xpi.read_bytes()).hexdigest(),
+        'applications': {'zotero': {k: app[k] for k in ('strict_min_version', 'strict_max_version')}},
+    }
+    return {'addons': {app['id']: {'updates': [update]}}}
+
+
 def build():
+    if not re.fullmatch(r'[0-9][0-9A-Za-z._-]*', MANIFEST['version']):
+        raise ValueError('Invalid release version')
+    if MANIFEST['applications']['zotero']['update_url'] != f'{RELEASES}/latest/download/{UPDATE_FILE}':
+        raise ValueError('The installer and GitHub update feed do not agree')
     files = {f: (SRC / f).read_bytes() for f in ASSETS}
+    if json.loads(files['manifest.json']) != MANIFEST:
+        raise ValueError('Manifest changed during the build. Run again.')
     files['bootstrap.js'] = bootstrap().encode()
-    return archive(NAME + '.xpi', files)
+    tag = 'v' + MANIFEST['version']
+    xpi = archive(Path(tag) / (NAME + '.xpi'), files)
+    updates = update_manifest(MANIFEST, xpi)
+    feed = xpi.with_name(UPDATE_FILE)
+    feed.write_bytes((json.dumps(updates, indent=2) + '\n').encode())
+    print(f'Attach {xpi.name} and {feed.name} from dist/{tag}/ to release {tag}.')
+    return xpi
 
 
 def source():
@@ -51,7 +79,7 @@ def source():
              'tests/replacement.js', 'tests/replacement.test.js', 'tests/switch.test.js',
              'tests/migrate.js', 'tests/transfer.test.js', 'tests/collections.test.js',
              'tests/installed.js', 'tests/teammate.js', 'tests/fake-github.js', 'tests/sync.test.js', 'tests/team.test.js', 'tests/volume.js',
-             'tests/zotero_smoke.py', 'tests/zotero_smoke.js']
+             'tests/zotero_smoke.py', 'tests/zotero_smoke.js', 'tests/test_release.py']
     paths.extend('src/' + filename for filename in ASSETS)
     paths.extend(f'src/{module}.js' for module in MODULES)
     return archive(NAME + '-source.zip', {

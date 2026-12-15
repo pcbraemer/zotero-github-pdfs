@@ -110,12 +110,26 @@ startup = async function (...args) {
     frame.style.maxWidth = "771px";
     frame.style.maxHeight = "565px";
     check(!$("setup").hidden && $("group").querySelectorAll("option").length === 3, "UI failed to initialize");
-    $("group").value = String(group.id);
-    $("repo").value = gh.repo.full_name;
     const selectMode = value => {
       $("method").value = value;
       $("method").dispatchEvent(new win.Event("change"));
     };
+    selectMode("join");
+    check(!$("group").value && $("secret").disabled && $("sign").disabled && $("browse").disabled &&
+      $("checkLocal").hidden && $("help").textContent.includes("Select your Zotero group"),
+      "Group selection must precede team key entry");
+    $("sign").click();
+    check(!connection.job && !connection.error && !gh.calls.length, "Empty selection attempted to connect");
+    await screenshot(win,"pick-group");
+    $("group").value = String(group.id);
+    $("group").dispatchEvent(new win.Event("change"));
+    check(!$("secret").disabled && !$("sign").disabled && !$("checkLocal").hidden,
+      "Could not join after group selection");
+    $("sign").click();
+    await until(() => connection.error, "missing team key guidance");
+    check(connection.status.includes("Enter the team key") && !gh.calls.length, "Missing key reached the network");
+    report.groupSelection = true;
+    $("repo").value = gh.repo.full_name;
     const fakeToken = label => "github_pat_" + label.padStart(48, "x");
     selectMode("create");
     gh.directories = ["Literature","Literature/Papers",".github",".github/workflows"];

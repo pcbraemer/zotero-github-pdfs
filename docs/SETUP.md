@@ -1,10 +1,16 @@
 # Setup guide
 
-Use Zotero 10 desktop. Install the `.xpi` file directly from **Tools → Plugins → gear → Install Plugin From File…**. Sync Zotero to load the group. Leave data sync on for citations, notes, attachment records and annotations. Open **Settings → GitHub PDFs**.
+Use Zotero 10.0.x desktop. Download the `.xpi` from the [latest release](https://github.com/pcbraemer/zotero-github-pdfs/releases/latest). Install it from **Tools → Plugins → gear → Install Plugin From File…**. Sync Zotero to load the group. Leave data sync on for citations, notes, attachment records and annotations. Open **Settings → GitHub PDFs**.
 
 **Test with a disposable group first.** Enabling sync covers every eligible PDF in the chosen group, including those outside the current collection. Only run one file-sync plugin for this group.
 
-**Already connected?** Install the [latest XPI](https://github.com/pcbraemer/zotero-github-pdfs/releases/latest) over the existing plugin. Leave it installed and connected during the upgrade. Check **Access** in the first section. If it says **Shared token**, keep using your existing key. For **Personal token**, you can [switch to shared access](#switch-an-existing-personal-token) or keep the current setup.
+## Plugin updates
+
+**Upgrading from v0.6.0 or earlier?** Each desktop needs one manual upgrade. The old installer has a placeholder update address. Install the latest `.xpi` over the existing plugin without disconnecting or uninstalling it. **Shared token** keeps the existing team key. **Personal token** users can keep their setup or [switch to shared access](#switch-an-existing-personal-token).
+
+**Starting with v0.7.0**, leave **Tools → Plugins → gear → Update Plugins Automatically** enabled. Zotero checks about once a day while running. Use **Check for Updates** in the same menu to check now. If you have disabled updates for this plugin individually, change its automatic updates setting back to the default or enable it.
+
+Zotero reads `updates.json` from the latest stable GitHub release and verifies the compatible installer against the published SHA-256 checksum. You only install the `.xpi`. Checking for updates works without a GitHub account, a team key or access to the private PDF repository. The **Sync automatically every 10 minutes** checkbox controls PDF transfers separately.
 
 ## Repository owner
 
@@ -70,7 +76,7 @@ Leave managed filenames and the small `.zotero-collections.json` file alone in G
 ## Each teammate
 
 1. Accept the Zotero group invitation and run Zotero sync. For shared access you only need the team key from the administrator. No GitHub account, Git installation or GitHub App is required.
-2. In **Settings → GitHub PDFs**, select your group and **Join with team key**. Paste the key and click **Unlock and preview**. **Download only on this computer** turns off local uploads. It does not reduce the token’s permissions. The plugin also respects Zotero’s file editing setting.
+2. Open **Settings → GitHub PDFs**. Choose the shared library in **Zotero group** first. Then set **Access** to **Join with team key**, paste the `zpdf1_…` key and click **Unlock and preview**. **Download only on this computer** turns off local uploads. It does not reduce the token’s permissions. The plugin also respects Zotero’s file editing setting.
 3. Check the destination and file counts. Select **Enable sync**. Keep Zotero open until it finishes. If an issue appears, click the attachment key to find the item.
 
 ![Joining a group with the separate team key](join.png)
@@ -176,7 +182,9 @@ Keeping the original attachment is the safest option. Zotero also supports [expo
 
 | Symptom | What to check |
 | --- | --- |
-| No groups listed | Sync Zotero, then reopen Settings. Archived groups are excluded. |
+| **Unlock and preview** is greyed out | Choose a group instead of **Select your shared library…**. On older versions an empty selection can show “The selected group is unavailable.” |
+| No groups listed | Accept the invitation with the account signed in to Zotero and run Zotero sync. The group list refreshes when Zotero adds a group. On older versions reopen Settings. Archived groups are excluded. |
+| No plugin update appears | Check the installed version, automatic update settings and compatibility with your Zotero version. Versions through v0.6.0 require a [one-time manual upgrade](#plugin-updates). |
 | Shared settings missing | Sync Zotero on the admin’s computer first, then on the teammate’s. Confirm the group ID and look for the tagged standalone note. |
 | Cannot unlock | Check the key with the admin. **Enter team key** opens a fresh preview. If a note was edited, duplicated or restored from a backup, resolve that with the admin first. |
 | 401 | Replace an expired or revoked token. For app access, use **Sign in again**. |

@@ -52,6 +52,7 @@ const vault = {
 };
 
 function groupFor(id) {
+  check(Number.isSafeInteger(id) && id > 0, "Select a Zotero group first.");
   check(Zotero.Groups.exists(id), "The selected group is unavailable. Sync Zotero first.");
   const group = Zotero.Groups.get(id);
   check(group?.libraryType === "group" && group.id === id, "Group identity mismatch.");

@@ -24,15 +24,25 @@ function mountSettings(root, app) {
   const doc = root.ownerDocument;
   const $ = name => root.querySelector("#ghp-" + name);
   const html = tag => doc.createElementNS("http://www.w3.org/1999/xhtml", tag);
-  const groups = Zotero.Groups.getAll().filter(group => !group.archived);
+  let groups;
   const addGroup = (text, id) => {
     const option = html("option");
     option.value = id;
     option.textContent = text;
     $("group").appendChild(option);
   };
-  addGroup(groups.length ? "Select your shared library…" : "Sync Zotero to load your groups", "");
-  for (const group of groups) addGroup(group.name + " (" + group.id + ")", group.id);
+  function refreshGroups() {
+    const selected = $("group").value;
+    groups = Zotero.Groups.getAll().filter(group => !group.archived);
+    $("group").replaceChildren();
+    addGroup(groups.length ? "Select your shared library…" : "Sync Zotero to load your groups", "");
+    for (const group of groups) addGroup(group.name + " (" + group.id + ")", group.id);
+    if (groups.some(group => String(group.id) === selected)) $("group").value = selected;
+    else if (selected && !editing) {
+      $("secret").value = "";
+      $("folder").value = "";
+    }
+  }
 
   let editing = "", hideTimer, previous, picking = false;
   const mode = () => editing || $("method").value;
@@ -101,6 +111,8 @@ function mountSettings(root, app) {
     showFolders();
   });
   async function connect(browse) {
+    check(editing || $("group").value, "Select a Zotero group first.");
+    if (mode() === "join") check($("secret").value.trim(), "Enter the team key from your group admin.");
     const request = {
       mode:mode(), group:Number($("group").value), repo:$("repo").value.trim(),
       folder:$("folder").value.trim(),
@@ -265,6 +277,7 @@ function mountSettings(root, app) {
   }
   function renderFields() {
     const method = mode();
+    const needsGroup = !editing && !$("group").value;
     const appMode = method === "app";
     const joining = method === "join";
     const admin = method === "create" || method === "rotate" || method === "rekey";
@@ -281,8 +294,9 @@ function mountSettings(root, app) {
     $("secretLabel").textContent = joining ? "Team key" : admin ? "Fine-grained token" : "Personal token";
     $("secret").placeholder = joining ? "zpdf1_…" : admin ? "github_pat_…" : "Paste your personal token";
     $("generate").hidden = joining;
-    $("help").textContent = ({
-      join:"Sync Zotero first, then enter the key your group admin sent privately.",
+    $("help").textContent = needsGroup ? (groups.length ?
+      "Select your Zotero group first." : "Accept your group invitation, then sync Zotero.") : ({
+      join:"Enter the key your group admin sent privately.",
       create:"Admins only. Grant Contents read and write for this repository only. Zotero syncs the encrypted token. Send the team key separately.",
       personal:"Your token stays on this computer. Limit it to this repository with Contents access.",
       rotate:"Members keep their team key. Revoke the old token on GitHub after saving.",
@@ -290,8 +304,8 @@ function mountSettings(root, app) {
       app:"Enter your team’s client ID and sign in with your GitHub account."
     })[method];
     $("sign").label = appMode ? "Sign in and preview" : joining ? "Unlock and preview" : "Check access and preview";
-    $("sign").disabled = !groups.length;
-    for (const name of ["repo","client","group","method","readOnly","secret","generate","folder","browse","choose","directories","newFolder","layout"]) $(name).disabled = !!app.job;
+    for (const name of ["sign","secret","folder","browse"]) $(name).disabled = !!app.job || needsGroup;
+    for (const name of ["repo","client","group","method","readOnly","generate","choose","directories","newFolder","layout"]) $(name).disabled = !!app.job;
   }
   // Zotero loads group items lazily. Opening Preferences before visiting
   // the library must not block the rest of the pane on its settings note.
@@ -424,8 +438,16 @@ function mountSettings(root, app) {
     app.update("");
   });
   doc.defaultView.addEventListener("blur", hideKey);
+  refreshGroups();
+  const groupObserver = Zotero.Notifier.registerObserver({
+    notify() {
+      refreshGroups();
+      render();
+    }
+  }, ["group"], "github-pdfs-settings");
   app.listeners.add(render);
   root.addEventListener("unload", () => {
+    Zotero.Notifier.unregisterObserver(groupObserver);
     hideKey();
     $("secret").value = "";
     doc.defaultView.removeEventListener("blur", hideKey);
